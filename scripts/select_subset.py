@@ -37,12 +37,16 @@ def main() -> int:
     images = image_table(json.loads(args.label_json.read_text()))
     if args.listing:
         lst = pd.read_csv(args.listing)
-        jpg = lst[lst.name.str.contains("/Data/train/") & lst.name.str.endswith(".jpg")]
-        part_of = jpg.assign(subject=jpg.name.str.split("/").str[3]).groupby("subject").part.min()
-        pool = images.assign(part=images.subject.map(part_of))
+        # Every file of the subject counts (jpg and bbox txt): a subject whose files
+        # straddle two parts would force a whole extra 1 GB download.
+        files = lst[lst.name.str.contains("/Data/train/") & ~lst.name.str.endswith("/")]
+        span = files.assign(subject=files.name.str.split("/").str[3]).groupby("subject").part
+        first, last = span.min(), span.max()
+        pool = images.assign(part=images.subject.map(first))
         parts = choose_parts(pool, args.pool)
         print(f"sampling from {len(parts)} parts: {parts}")
-        candidates = pool[pool.part.isin(parts)]
+        inside = last[last.isin(parts)].index
+        candidates = pool[pool.part.isin(parts) & pool.subject.isin(inside)]
     else:
         candidates = images
     subjects = subject_table(candidates)
