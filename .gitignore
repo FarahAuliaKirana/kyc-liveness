@@ -17,8 +17,13 @@ outputs/
 # must be aggregate (no faces). Add a specific exception only after checking.
 *.jpg
 *.jpeg
+*.png
 *.bmp
 *.webp
+# CelebA-Spoof test images are PNG, so PNG is blocked too. Only aggregate plots
+# (no faces) may live here, and each one must be force-added deliberately.
+!reports/**/*.png
+!docs/**/*.png
 
 # --- Python ---
 __pycache__/
