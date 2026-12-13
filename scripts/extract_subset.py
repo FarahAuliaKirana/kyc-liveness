@@ -48,31 +48,76 @@ def main() -> int:
     print(f"{len(subjects)} subjects -> {len(todo):,} files, "
           f"{todo.file_size.sum() / 1e9:.1f} GB, from {len(parts_needed)} parts")
 
+    parts = find_parts(args.first_part)
+    cache_dir = args.out_dir / "_part_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
     t0 = time.perf_counter()
     written = skipped = 0
-    with MultiPartFile(find_parts(args.first_part)) as f, zipfile.ZipFile(f) as zf:
+    with MultiPartFile(parts) as f, zipfile.ZipFile(f) as zf:
         print(f"central directory loaded in {time.perf_counter() - t0:.0f}s")
         for part, rows in todo.groupby("part", sort=True):
             tp = time.perf_counter()
-            for name, size in zip(rows.name, rows.file_size, strict=True):
-                dest = args.out_dir / name.removeprefix(PREFIX)
-                if dest.exists() and dest.stat().st_size == size:
-                    skipped += 1
-                    continue
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                tmp = dest.with_name(dest.name + ".part")
-                with zf.open(name) as src, tmp.open("wb") as out:
-                    shutil.copyfileobj(src, out, length=1024 * 1024)
-                tmp.replace(dest)  # atomic: a crash never leaves a half-written image
-                written += 1
+            rows = rows[[not _done(args.out_dir, n, s) for n, s in zip(rows.name, rows.file_size,
+                                                                       strict=True)]]
+            skipped_here = len(todo[todo.part == part]) - len(rows)
+            skipped += skipped_here
+            if len(rows):
+                # Per-file reads on the Drive mount cost one network round trip each
+                # (~4 files/s). One sequential copy of the 1 GB part is ~50x faster.
+                # A member can run past the end of its part, so copy the next part too.
+                last = int(rows.header_offset.max() + rows.compress_size.max() + 1024)
+                span = range(part - 1, f.part_index(min(last, f.size - 1)) + 1)
+                local = [_copy_local(parts[i], cache_dir) for i in span]
+                for i, path in zip(span, local, strict=True):
+                    f.replace_part(i, path)
+                for name in rows.name:
+                    dest = args.out_dir / name.removeprefix(PREFIX)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = dest.with_name(dest.name + ".part")
+                    with zf.open(name) as src, tmp.open("wb") as out:
+                        shutil.copyfileobj(src, out, length=1024 * 1024)
+                    tmp.replace(dest)  # atomic: a crash never leaves a half-written image
+                    written += 1
+                for i in span:
+                    f.replace_part(i, parts[i])
+                # Keep the following part on disk if we copied it: it is next in line.
+                for path in local[:-1] if len(local) > 1 else local:
+                    path.unlink()
             free_gb = shutil.disk_usage(args.out_dir).free / 1e9
-            print(f"part {part:3d}: {len(rows):6,} files in {time.perf_counter() - tp:5.0f}s | "
+            print(f"part {part:3d}: {len(rows):6,} new files in {time.perf_counter() - tp:4.0f}s | "
                   f"written {written:,} skipped {skipped:,} | free {free_gb:.0f} GB", flush=True)
             if free_gb < args.min_free_gb:
                 print(f"STOP: free space below {args.min_free_gb} GB. Free some space and re-run.")
                 return 2
     print(f"done in {(time.perf_counter() - t0) / 60:.1f} min")
     return 0
+
+
+def _done(out_dir: Path, name: str, size: int) -> bool:
+    dest = out_dir / name.removeprefix(PREFIX)
+    return dest.exists() and dest.stat().st_size == size
+
+
+def _copy_local(src: Path, cache_dir: Path) -> Path:
+    """Copy one archive part to local disk in large sequential chunks.
+
+    Resumable: an unfinished ``.tmp`` copy (laptop slept, Ctrl-C, network drop)
+    is continued from where it stopped instead of starting the 1 GB over.
+    """
+    dest = cache_dir / src.name
+    if dest.exists() and dest.stat().st_size == src.stat().st_size:
+        return dest
+    tmp = dest.with_name(dest.name + ".tmp")
+    done = tmp.stat().st_size if tmp.exists() else 0
+    if done:
+        print(f"  resuming {src.name} at {done / 1e6:.0f} MB", flush=True)
+    with src.open("rb") as fin, tmp.open("ab") as fout:
+        fin.seek(done)
+        while chunk := fin.read(MultiPartFile.MAX_READ):
+            fout.write(chunk)
+    tmp.replace(dest)
+    return dest
 
 
 if __name__ == "__main__":

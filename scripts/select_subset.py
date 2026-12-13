@@ -3,8 +3,13 @@
 The id list is committed (it holds subject numbers only, no images), so anyone
 with the dataset can rebuild the exact same subset.
 
+With --listing, sampling is limited to a few archive parts chosen so their label
+mix matches the full set (see ``choose_parts``). That cuts the download from
+every train part (~45 GB) to the parts that are actually needed.
+
 Usage:
-    python scripts/select_subset.py <train_label.json> <out.txt> --n 2000 --seed 0
+    python scripts/select_subset.py <train_label.json> <out.txt> --n 2000 --seed 0 \
+        [--listing archive_listing.csv --pool 2600]
 """
 
 from __future__ import annotations
@@ -13,7 +18,9 @@ import argparse
 import json
 from pathlib import Path
 
-from kyc_liveness.data.subset import image_table, stratified_sample, subject_table
+import pandas as pd
+
+from kyc_liveness.data.subset import choose_parts, image_table, stratified_sample, subject_table
 
 
 def main() -> int:
@@ -22,10 +29,23 @@ def main() -> int:
     ap.add_argument("out_txt", type=Path)
     ap.add_argument("--n", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--listing", type=Path, help="archive_listing.csv from list_archive.py")
+    ap.add_argument("--pool", type=int, default=2600,
+                    help="min subjects in the chosen parts (headroom above --n for stratifying)")
     args = ap.parse_args()
 
     images = image_table(json.loads(args.label_json.read_text()))
-    subjects = subject_table(images)
+    if args.listing:
+        lst = pd.read_csv(args.listing)
+        jpg = lst[lst.name.str.contains("/Data/train/") & lst.name.str.endswith(".jpg")]
+        part_of = jpg.assign(subject=jpg.name.str.split("/").str[3]).groupby("subject").part.min()
+        pool = images.assign(part=images.subject.map(part_of))
+        parts = choose_parts(pool, args.pool)
+        print(f"sampling from {len(parts)} parts: {parts}")
+        candidates = pool[pool.part.isin(parts)]
+    else:
+        candidates = images
+    subjects = subject_table(candidates)
     picked = stratified_sample(subjects, args.n, "dominant_attack", args.seed)
 
     args.out_txt.parent.mkdir(parents=True, exist_ok=True)

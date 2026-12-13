@@ -3,7 +3,12 @@
 import pandas as pd
 import pytest
 
-from kyc_liveness.data.subset import image_table, stratified_sample, subject_table
+from kyc_liveness.data.subset import (
+    choose_parts,
+    image_table,
+    stratified_sample,
+    subject_table,
+)
 
 
 def _label(spoof_type: int, illum: int = 1) -> list[int]:
@@ -46,6 +51,20 @@ def test_sample_is_reproducible_and_seed_dependent():
     c = stratified_sample(_subjects(), 20, "dominant_attack", seed=7)
     assert a == b
     assert a != c
+
+
+def test_choose_parts_prefers_mixed_parts():
+    # Part 1 is attack-type-1 only, part 2 attack-type-2 only, part 3 has both.
+    rows = []
+    for part, types in {1: [1, 1], 2: [2, 2], 3: [1, 2]}.items():
+        for s in range(10):
+            for t in types:
+                rows.append({"subject": f"{part}-{s}", "part": part, "spoof_type": t})
+    images = pd.DataFrame(rows)
+    assert choose_parts(images, min_subjects=10, cols=["spoof_type"]) == [3]
+    assert len(choose_parts(images, min_subjects=20, cols=["spoof_type"])) == 2
+    with pytest.raises(ValueError):
+        choose_parts(images, min_subjects=31, cols=["spoof_type"])
 
 
 def test_sample_rejects_bad_n():
