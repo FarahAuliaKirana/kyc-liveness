@@ -24,6 +24,7 @@ import pandas as pd
 from kyc_liveness.data.multipart import MultiPartFile, find_parts
 
 PREFIX = "CelebA_Spoof/"
+RETRIES = 20
 
 
 def wanted_members(listing: pd.DataFrame, subjects: set[str]) -> pd.DataFrame:
@@ -66,7 +67,8 @@ def main() -> int:
                 # Per-file reads on the Drive mount cost one network round trip each
                 # (~4 files/s). One sequential copy of the 1 GB part is ~50x faster.
                 # A member can run past the end of its part, so copy the next part too.
-                last = int(rows.header_offset.max() + rows.compress_size.max() + 1024)
+                # +1 KB covers each member's local header (fixed 30 bytes + name + extra).
+                last = int((rows.header_offset + rows.compress_size).max() + 1024)
                 span = range(part - 1, f.part_index(min(last, f.size - 1)) + 1)
                 local = [_copy_local(parts[i], cache_dir) for i in span]
                 for i, path in zip(span, local, strict=True):
@@ -109,13 +111,23 @@ def _copy_local(src: Path, cache_dir: Path) -> Path:
     if dest.exists() and dest.stat().st_size == src.stat().st_size:
         return dest
     tmp = dest.with_name(dest.name + ".tmp")
-    done = tmp.stat().st_size if tmp.exists() else 0
-    if done:
-        print(f"  resuming {src.name} at {done / 1e6:.0f} MB", flush=True)
-    with src.open("rb") as fin, tmp.open("ab") as fout:
-        fin.seek(done)
-        while chunk := fin.read(MultiPartFile.MAX_READ):
-            fout.write(chunk)
+    for attempt in range(1, RETRIES + 1):
+        done = tmp.stat().st_size if tmp.exists() else 0
+        if done:
+            print(f"  {src.name}: continuing at {done / 1e6:.0f} MB", flush=True)
+        try:
+            with src.open("rb") as fin, tmp.open("ab") as fout:
+                fin.seek(done)
+                while chunk := fin.read(MultiPartFile.MAX_READ):
+                    fout.write(chunk)
+            break
+        except OSError as err:  # the Drive mount surfaces network drops as EINVAL/EIO
+            wait = min(30 * attempt, 300)
+            print(f"  {src.name}: read failed ({err}), retry {attempt}/{RETRIES} in {wait}s",
+                  flush=True)
+            time.sleep(wait)
+    else:
+        raise RuntimeError(f"giving up on {src.name} after {RETRIES} attempts")
     tmp.replace(dest)
     return dest
 
