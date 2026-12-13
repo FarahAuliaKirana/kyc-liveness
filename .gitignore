@@ -1,0 +1,35 @@
+# --- Data & model artifacts: NEVER commit ---
+# CelebA-Spoof is licensed for non-commercial research only and may not be
+# redistributed. Trained weights count as derived data, so they stay local too.
+data/
+datasets/
+checkpoints/
+runs/
+outputs/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.tflite
+*.npz
+
+# Face images: block photo formats everywhere. Plots in reports/ are .png and
+# must be aggregate (no faces). Add a specific exception only after checking.
+*.jpg
+*.jpeg
+*.bmp
+*.webp
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- Local config ---
+.env
+NOTES.local.md

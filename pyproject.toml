@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kyc-liveness"
+version = "0.1.0"
+description = "Passive face liveness / presentation attack detection in PyTorch, evaluated with ISO/IEC 30107-3 metrics."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+# torch/torchvision are listed without a CUDA suffix on purpose: pick the wheel
+# (CPU or CUDA) at install time with --index-url, see README "Setup".
+dependencies = [
+    "torch>=2.4",
+    "torchvision>=0.19",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pillow>=10.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["gpu: needs a CUDA device (skipped on CI)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
