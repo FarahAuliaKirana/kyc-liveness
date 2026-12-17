@@ -120,9 +120,9 @@ def fit(
         lr=t.lr,
     )
     steps = t.epochs * len(train_loader)
-    scheduler = torch.optim.lr_scheduler.LambdaLR(
-        optimizer, warmup_cosine(steps, t.warmup_epochs * len(train_loader))
-    )
+    # cap warm-up at half the run so short runs (e.g. a 1-epoch smoke test) still decay
+    warmup = min(t.warmup_epochs * len(train_loader), steps // 2)
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, warmup_cosine(steps, warmup))
     amp = t.amp and device.type == "cuda"
     scaler = torch.amp.GradScaler(device.type, enabled=amp)
     stopper = EarlyStopping(patience=t.patience, mode="min", min_delta=1e-4)
