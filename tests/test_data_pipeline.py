@@ -99,6 +99,21 @@ def test_train_transform_output_shape(tmp_path):
     assert ds[0][0].shape == (3, 224, 224)  # row 0 uses the fallback crop
 
 
+def test_capture_pipeline_aug_keeps_size_and_changes_pixels():
+    import random
+
+    from kyc_liveness.data.transforms import RandomCapturePipeline
+
+    random.seed(0)
+    arr = np.random.default_rng(0).integers(0, 255, (256, 256, 3), dtype=np.uint8)
+    im = Image.fromarray(arr)
+    out = RandomCapturePipeline(p=1.0)(im)
+    assert out.size == im.size
+    assert not np.array_equal(np.asarray(out), arr)
+    assert RandomCapturePipeline(p=0.0)(im) is im
+    assert train_transform(224, pipeline_aug=True)(im).shape == (3, 224, 224)
+
+
 def test_dataloader_batches(tmp_path):
     m = _fake_data(tmp_path)
     loader = DataLoader(LivenessDataset(m, tmp_path, None, eval_transform(128)), batch_size=4)

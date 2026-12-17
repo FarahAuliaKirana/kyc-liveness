@@ -20,6 +20,7 @@ class DataConfig:
     packs: str
     image_size: int = 224
     num_workers: int = 8
+    pipeline_aug: bool = False  # class-blind JPEG/resolution randomisation (see transforms)
 
 
 @dataclass

@@ -15,6 +15,25 @@ import numpy as np
 import pandas as pd
 
 
+def subject_rate_ci(
+    errors: np.ndarray, counts: np.ndarray, n_boot: int = 2000, alpha: float = 0.05, seed: int = 0
+) -> tuple[float, float, float]:
+    """Fast subject bootstrap for an error *rate* (e.g. APCER of one group).
+
+    ``errors[i]`` / ``counts[i]`` = errors / samples of subject i. Resampling
+    subjects and taking sum(errors) / sum(counts) is the same estimator as
+    :func:`subject_bootstrap_ci` on a rate, but vectorised.
+    """
+    errors, counts = np.asarray(errors, float), np.asarray(counts, float)
+    if counts.sum() == 0:
+        return np.nan, np.nan, np.nan
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, len(counts), size=(n_boot, len(counts)))
+    rates = errors[draws].sum(1) / counts[draws].sum(1)
+    low, high = np.quantile(rates, [alpha / 2, 1 - alpha / 2])
+    return float(errors.sum() / counts.sum()), float(low), float(high)
+
+
 def subject_bootstrap_ci(
     df: pd.DataFrame,
     metric: Callable[[pd.DataFrame], float],

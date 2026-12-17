@@ -35,13 +35,14 @@ def main() -> int:
     gen = seed_everything(cfg.seed, cfg.deterministic)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    manifest = pd.read_csv(cfg.data.manifest, dtype={"subject": str})
+    manifest = pd.read_csv(cfg.data.manifest, dtype={"subject": str}, keep_default_na=False)
     if args.limit_train:
         keep = sorted(manifest[manifest.split == "train"].subject.unique())[: args.limit_train]
         manifest = manifest[(manifest.split != "train") | manifest.subject.isin(keep)]
     packs = Path(cfg.data.packs)
     size = cfg.data.image_size
-    train_ds = PackedLivenessDataset(manifest, packs / "train", "train", train_transform(size))
+    train_ds = PackedLivenessDataset(manifest, packs / "train", "train",
+                                     train_transform(size, cfg.data.pipeline_aug))
     val_ds = PackedLivenessDataset(manifest, packs / "val", "val", eval_transform(size))
     print(f"train {len(train_ds):,} images (missing {train_ds.missing:,}), "
           f"val {len(val_ds):,} (missing {val_ds.missing:,})")
