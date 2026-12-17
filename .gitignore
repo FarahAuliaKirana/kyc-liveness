@@ -1,11 +1,14 @@
 # --- Data & model artifacts: NEVER commit ---
 # CelebA-Spoof is licensed for non-commercial research only and may not be
 # redistributed. Trained weights count as derived data, so they stay local too.
-data/
-datasets/
-checkpoints/
-runs/
-outputs/
+# Anchored with a leading "/" so they match only at the repo root. A bare
+# "data/" also matched src/kyc_liveness/data/ and silently kept the whole data
+# package out of git.
+/data/
+/datasets/
+/checkpoints/
+/runs/
+/outputs/
 *.pt
 *.pth
 *.ckpt
