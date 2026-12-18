@@ -1,0 +1,8 @@
+# Allow-list: only what the image needs. Keeps data, runs and weights out of the
+# build context even by accident.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src/
+**/__pycache__

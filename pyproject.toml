@@ -21,7 +21,20 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+serve = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "python-multipart>=0.0.9",
+    "opencv-python-headless>=4.8,<5",  # 5.x no longer bundles the Haar cascades
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "httpx>=0.27",          # FastAPI TestClient
+    "scikit-learn>=1.4",    # metadata probe, quantization/serving calibration
+    "onnx>=1.16",
+    "onnxruntime>=1.18",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

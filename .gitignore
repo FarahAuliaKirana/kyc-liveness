@@ -15,6 +15,9 @@
 *.onnx
 *.tflite
 *.npz
+# TorchScript exports (no TypeScript in this repo) and packaged serving models.
+*.ts
+/serving/models/
 
 # Face images: block photo formats everywhere. Plots in reports/ are .png and
 # must be aggregate (no faces). Add a specific exception only after checking.

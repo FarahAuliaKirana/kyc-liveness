@@ -1,0 +1,79 @@
+"""Package a trained run for serving: TorchScript model + config.json.
+
+The accept/reject thresholds are the cost-optimal three-way policy chosen on
+THIS model's val scores (INT8 scores differ from FP32, so they get their own).
+Detector alignment and quality thresholds come from serving/calibration.json
+(scripts/calibrate_serving.py).
+
+    python scripts/build_serving.py runs/debiased_mnv3s --model fp32
+    python scripts/build_serving.py runs/debiased_mnv3s --model int8_mixed
+
+Output (gitignored, weights are derived data): serving/models/<run>_<model>/
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+
+import pandas as pd
+import torch
+
+from kyc_liveness.decision.cost_model import CostAssumptions, best_policy
+from kyc_liveness.models.backbone import build_model
+from kyc_liveness.quant.ptq import save_torchscript
+from kyc_liveness.serve.detector import CropAlignment
+from kyc_liveness.serve.quality import QualityThresholds
+from kyc_liveness.serve.service import ServingConfig, file_sha256
+from kyc_liveness.train.callbacks import load_checkpoint
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("run_dir", type=Path)
+    ap.add_argument("--model", choices=["fp32", "int8_mixed"], default="fp32")
+    ap.add_argument("--calibration", type=Path, default=Path("serving/calibration.json"))
+    ap.add_argument("--out-root", type=Path, default=Path("serving/models"))
+    args = ap.parse_args()
+
+    state = load_checkpoint(args.run_dir / "best.pt")
+    cfg = state["config"]
+    out = args.out_root / f"{cfg['run_name']}_{args.model}"
+    out.mkdir(parents=True, exist_ok=True)
+
+    ts = args.run_dir / f"model_{args.model}.ts"
+    if args.model == "fp32" and not ts.exists():
+        model = build_model(cfg["model"]["name"], pretrained=False)
+        model.load_state_dict(state["model"])
+        save_torchscript(model.eval(), torch.zeros(1, 3, 224, 224), ts)
+    if not ts.exists():
+        raise SystemExit(f"{ts} missing: run scripts/quantize.py first")
+    shutil.copyfile(ts, out / "model.ts")
+
+    scores_path = args.run_dir / f"scores_val_{args.model}.csv"
+    if not scores_path.exists() and args.model == "fp32":
+        scores_path = args.run_dir / "scores_val.csv"  # GPU scores, near-identical to CPU FP32
+    val = pd.read_csv(scores_path, keep_default_na=False)
+    policy, cost = best_policy(val.score, val.is_spoof, CostAssumptions(), three_way=True)
+
+    calib = json.loads(args.calibration.read_text())
+    sha = file_sha256(out / "model.ts")
+    config = ServingConfig(
+        model_path="model.ts",
+        model_version=f"{cfg['run_name']}-{args.model}-{sha[:12]}",
+        t_accept=policy.t_accept, t_reject=policy.t_reject,
+        image_size=cfg["data"]["image_size"],
+        alignment=CropAlignment(**calib["alignment"]),
+        quality=QualityThresholds(**calib["quality_thresholds"]),
+    )
+    config.save(out / "config.json")
+    print(f"{out}: version {config.model_version}, accept < {policy.t_accept:.4f}, "
+          f"reject >= {policy.t_reject:.4f} (val cost {1000 * cost:,.0f} IDR / 1000 attempts, "
+          f"from {scores_path.name})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
