@@ -7,6 +7,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import multiprocessing
 import os
 import sys
 import traceback
@@ -83,6 +84,12 @@ if __name__ == "__main__":
         code = 1
     # Hard exit: after a crash (seen: CUDA OOM) persistent DataLoader workers can keep
     # the interpreter alive forever, which silently stalls batch scripts like run_loao.ps1.
+    # os._exit alone leaves those workers orphaned on Windows (seen: 5 workers, ~8 GB of
+    # commit memory, alive 20 min later), so terminate them first.
+    for child in multiprocessing.active_children():
+        child.terminate()
+    for child in multiprocessing.active_children():
+        child.join(timeout=10)
     sys.stdout.flush()
     sys.stderr.flush()
     os._exit(code)
