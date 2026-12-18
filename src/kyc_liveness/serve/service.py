@@ -13,20 +13,20 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import torch
+import numpy as np
 from PIL import Image, ImageOps
 
-from kyc_liveness.data.transforms import eval_transform
 from kyc_liveness.serve import quality
 from kyc_liveness.serve.detector import CropAlignment, Detection, aligned_crop
 from kyc_liveness.serve.quality import QualityThresholds
+from kyc_liveness.serve.scoring import load_scorer, sigmoid, to_input
 
 ACCEPT, RETRY, REJECT = "accept", "retry", "reject"
 
 
 @dataclass(frozen=True)
 class ServingConfig:
-    model_path: str                       # relative to the config file
+    model_path: str                       # .onnx (default) or .ts, relative to the config file
     model_version: str
     t_accept: float                       # score < t_accept -> accept
     t_reject: float                       # score >= t_reject -> reject
@@ -75,10 +75,10 @@ def file_sha256(path: str | Path) -> str:
 
 
 class LivenessService:
-    def __init__(self, scorer: Callable[[torch.Tensor], torch.Tensor],
+    def __init__(self, scorer: Callable[[np.ndarray], np.ndarray],
                  detector: Callable[[Image.Image], Detection | None], config: ServingConfig):
+        """``scorer``: (1, 3, H, W) float32 -> attack logits (1,)."""
         self.scorer, self.detector, self.config = scorer, detector, config
-        self.transform = eval_transform(config.image_size)
 
     @classmethod
     def from_config(cls, path: str | Path) -> LivenessService:
@@ -86,10 +86,9 @@ class LivenessService:
 
         cfg = ServingConfig.load(path)
         base = Path(path).parent
-        model = torch.jit.load(str(base / cfg.model_path), map_location="cpu")
-        model.eval()
         det_path = str(base / cfg.detector_path) if cfg.detector_path else None
-        return cls(model, build_detector(cfg.detector, det_path, cfg.detect_side), cfg)
+        return cls(load_scorer(base / cfg.model_path),
+                   build_detector(cfg.detector, det_path, cfg.detect_side), cfg)
 
     def prepare(self, image: Image.Image) -> Image.Image:
         """Upright (EXIF), RGB, and no bigger than ``max_side``.
@@ -117,9 +116,8 @@ class LivenessService:
         reasons = quality.check(crop, max(det.box.width, det.box.height), c.quality)
         if reasons:
             return Assessment(RETRY, None, reasons)
-        x = self.transform(crop.resize((256, 256), Image.Resampling.BICUBIC)).unsqueeze(0)
-        with torch.inference_mode():
-            score = float(torch.sigmoid(self.scorer(x).reshape(-1)[0]))
+        logit = np.asarray(self.scorer(to_input(crop, c.image_size))).reshape(-1)[0]
+        score = float(sigmoid(np.float64(logit)))
         if score < c.t_accept:
             return Assessment(ACCEPT, score, [])
         if score >= c.t_reject:

@@ -44,7 +44,7 @@ flowchart LR
     C --> D[Crop aligned to the<br/>training box geometry]
     D --> E[Quality gate<br/>blur, brightness, face size]
     E -->|fails| R1
-    E --> F[MobileNetV3-Small<br/>attack probability]
+    E --> F[MobileNetV3-Small, ONNX Runtime<br/>attack probability]
     F --> G{Cost-optimal policy}
     G -->|score < t_accept| OK[accept]
     G -->|between| R2[retry / stronger check]
@@ -131,7 +131,7 @@ scores correlate 0.998 with the training crop's (train/serve skew).
 | Genuine accepted | 78% | **89.0%** |
 | Attacks rejected | 53% | **84.3%** |
 | Attacks accepted / genuine rejected | 0 / 0 | 0 / 0 |
-| Median latency per request (CPU) | 49 ms | 41 ms |
+| Median latency per request (CPU) | 49 ms | 41 ms (36 ms on ONNX Runtime) |
 
 ### 4. A quality gate that catches what the model gets wrong
 
@@ -210,7 +210,7 @@ dataset live **outside** the repo.
 py -3.12 -m venv $HOME\.venvs\kyc-liveness
 & $HOME\.venvs\kyc-liveness\Scripts\Activate.ps1
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
-pip install -e ".[dev,serve]"
+pip install -e ".[train,dev,serve]"   # serving alone: pip install ".[serve]"
 copy .env.example .env      # then set KYC_DATA_DIR to your licensed CelebA-Spoof copy
 pytest
 ```
@@ -261,7 +261,10 @@ $env:KYC_SERVING_CONFIG = "serving/models/debiased_mnv3s_fp32/config.json"
 uvicorn kyc_liveness.serve.app:app --port 8000
 ```
 
-Docker (weights are mounted, never baked into the image):
+Docker (weights are mounted, never baked into the image). The image has **no PyTorch**: the
+FP32 model is served as ONNX through ONNX Runtime, with preprocessing in PIL/numpy that matches
+the training transform (tested; on 600 test images every decision was identical to the PyTorch
+path). This also took serving off TorchScript, which torch 2.16 removed:
 
 ```powershell
 docker build -t kyc-liveness .
@@ -303,7 +306,8 @@ src/kyc_liveness/
                          Grad-CAM
   decision/              cost model and accept / retry / reject policy search
   quant/                 static PTQ with mixed precision, TorchScript and ONNX export
-  serve/                 detectors + alignment, quality gate, service, FastAPI app
+  serve/                 detectors + alignment, quality gate, ONNX Runtime scoring, service,
+                         FastAPI app (no torch import)
 scripts/                 CLI entry points (one per step above)
 tests/                   unit tests on synthetic data: no faces, no weights needed
 reports/                 write-ups behind the numbers in this README

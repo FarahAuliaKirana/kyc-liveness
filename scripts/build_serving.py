@@ -1,4 +1,4 @@
-"""Package a trained run for serving: TorchScript model + config.json.
+"""Package a trained run for serving: model (ONNX for FP32) + detector + config.json.
 
 The accept/reject thresholds are the cost-optimal three-way policy chosen on
 THIS model's val scores (INT8 scores differ from FP32, so they get their own).
@@ -7,6 +7,9 @@ Detector alignment and quality thresholds come from serving/calibration.json
 
     python scripts/build_serving.py runs/debiased_mnv3s --model fp32
     python scripts/build_serving.py runs/debiased_mnv3s --model int8_mixed
+
+FP32 is exported to ONNX and served by ONNX Runtime (no PyTorch in the image).
+The INT8 mixed-precision model cannot be expressed in ONNX and stays TorchScript.
 
 Output (gitignored, weights are derived data): serving/models/<run>_<model>/
 """
@@ -23,7 +26,7 @@ import torch
 
 from kyc_liveness.decision.cost_model import CostAssumptions, best_policy
 from kyc_liveness.models.backbone import build_model
-from kyc_liveness.quant.ptq import save_torchscript
+from kyc_liveness.quant.ptq import export_onnx
 from kyc_liveness.serve.detector import CropAlignment
 from kyc_liveness.serve.quality import QualityThresholds
 from kyc_liveness.serve.service import ServingConfig, file_sha256
@@ -44,14 +47,19 @@ def main() -> int:
     out = args.out_root / f"{cfg['run_name']}_{args.model}"
     out.mkdir(parents=True, exist_ok=True)
 
-    ts = args.run_dir / f"model_{args.model}.ts"
-    if args.model == "fp32" and not ts.exists():
+    size = cfg["data"]["image_size"]
+    if args.model == "fp32":
+        model_file = "model.onnx"
         model = build_model(cfg["model"]["name"], pretrained=False)
         model.load_state_dict(state["model"])
-        save_torchscript(model.eval(), torch.zeros(1, 3, 224, 224), ts)
-    if not ts.exists():
-        raise SystemExit(f"{ts} missing: run scripts/quantize.py first")
-    shutil.copyfile(ts, out / "model.ts")
+        export_onnx(model.eval(), torch.zeros(1, 3, size, size), out / model_file)
+        (out / "model.ts").unlink(missing_ok=True)  # older packages served TorchScript
+    else:
+        model_file = "model.ts"
+        ts = args.run_dir / f"model_{args.model}.ts"
+        if not ts.exists():
+            raise SystemExit(f"{ts} missing: run scripts/quantize.py first")
+        shutil.copyfile(ts, out / model_file)
 
     # Preferred: val scores through the real serving path (Haar crop, quality gate),
     # written by calibrate_serving.py for the FP32 model. Fallback: packed-crop scores.
@@ -71,9 +79,9 @@ def main() -> int:
         src = args.detector_path
         detector_path = "yunet.onnx"
         shutil.copyfile(src, out / detector_path)
-    sha = file_sha256(out / "model.ts")
+    sha = file_sha256(out / model_file)
     config = ServingConfig(
-        model_path="model.ts",
+        model_path=model_file,
         model_version=f"{cfg['run_name']}-{args.model}-{sha[:12]}",
         t_accept=policy.t_accept, t_reject=policy.t_reject,
         image_size=cfg["data"]["image_size"],

@@ -9,23 +9,28 @@ description = "Passive face liveness / presentation attack detection in PyTorch,
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-# torch/torchvision are listed without a CUDA suffix on purpose: pick the wheel
-# (CPU or CUDA) at install time with --index-url, see README "Setup".
+# Core: what serving needs. PyTorch is only for training/evaluation (extra "train"),
+# so the serving image runs on ONNX Runtime without it.
 dependencies = [
-    "torch>=2.4,<2.16",     # 2.16 removed torch.jit.save; serving artefacts are TorchScript
-    "torchvision>=0.19",
     "numpy>=1.26",
-    "pandas>=2.2",
     "pillow>=10.0",
     "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
+# torch/torchvision without a CUDA suffix on purpose: pick the wheel (CPU or CUDA)
+# at install time with --index-url, see README "Reproduce".
+train = [
+    "torch>=2.4,<2.16",     # 2.16 removed torch.jit.save (INT8 artefacts are TorchScript)
+    "torchvision>=0.19",
+    "pandas>=2.2",
+]
 serve = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
     "python-multipart>=0.0.9",
     "opencv-python-headless>=4.8,<5",  # 5.x no longer bundles the Haar cascades
+    "onnxruntime>=1.18",
 ]
 dev = [
     "pytest>=8.0",
@@ -34,7 +39,6 @@ dev = [
     "scikit-learn>=1.4",    # metadata probe, quantization/serving calibration
     "matplotlib>=3.8",      # report figures
     "onnx>=1.16",
-    "onnxruntime>=1.18",
 ]
 
 [tool.setuptools.packages.find]

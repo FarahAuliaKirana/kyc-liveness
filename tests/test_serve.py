@@ -8,7 +8,6 @@ import io
 
 import numpy as np
 import pytest
-import torch
 from PIL import Image, ImageFilter
 
 from kyc_liveness.data.face_crop import Box
@@ -43,10 +42,10 @@ class FixedScorer:
         self.logit = float(np.log(p / (1 - p)))
         self.calls = 0
 
-    def __call__(self, x: torch.Tensor) -> torch.Tensor:
-        assert x.shape == (1, 3, 224, 224)
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        assert x.shape == (1, 3, 224, 224) and x.dtype == np.float32
         self.calls += 1
-        return torch.full((x.shape[0],), self.logit)
+        return np.full((x.shape[0],), self.logit, dtype=np.float32)
 
 
 def _service(p=0.5, faces=1, box=FACE, **quality) -> LivenessService:
@@ -167,7 +166,7 @@ def test_service_uses_stage_alignment():
                               ServingConfig(**base, stage_alignment=stage_align))
         svc.assess(im)
         outs.append(seen[-1])
-    assert not torch.equal(outs[0], outs[1])  # different crop reached the model
+    assert not np.array_equal(outs[0], outs[1])  # different crop reached the model
 
 
 # ---- HTTP contract ------------------------------------------------------------
@@ -212,3 +211,56 @@ def test_build_detector_validates():
         build_detector("yunet")          # needs the .onnx path
     with pytest.raises(ValueError):
         build_detector("mtcnn")
+
+
+# ---- model input and runners (no torch at serving time) -------------------------
+
+def test_numpy_input_matches_training_transform():
+    torch = pytest.importorskip("torch")
+    from kyc_liveness.data.transforms import IMAGENET_MEAN, IMAGENET_STD, eval_transform
+    from kyc_liveness.serve import scoring
+
+    assert np.allclose(scoring.IMAGENET_MEAN, IMAGENET_MEAN)
+    assert np.allclose(scoring.IMAGENET_STD, IMAGENET_STD)
+    tf = eval_transform(224)
+    for size in (150, 256, 431):
+        crop = _image(seed=size, size=(size, size)).filter(ImageFilter.GaussianBlur(2))
+        ref = tf(crop.resize((256, 256), Image.Resampling.BICUBIC)).unsqueeze(0).numpy()
+        x = scoring.to_input(crop)
+        assert x.shape == ref.shape == (1, 3, 224, 224) and x.dtype == np.float32
+        # PIL and torchvision antialiased bilinear differ by ~1-2 grey levels at most
+        assert np.abs(x - ref).max() < 0.06
+        assert np.abs(x - ref).mean() < 0.01
+    del torch
+
+
+def test_onnx_scorer_matches_pytorch(tmp_path):
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("onnxruntime")
+    from kyc_liveness.quant.ptq import export_onnx
+    from kyc_liveness.serve.scoring import OnnxScorer, load_scorer
+
+    torch.manual_seed(0)
+    net = torch.nn.Sequential(torch.nn.Conv2d(3, 4, 3, stride=4), torch.nn.ReLU(),
+                              torch.nn.AdaptiveAvgPool2d(1), torch.nn.Flatten(),
+                              torch.nn.Linear(4, 1), torch.nn.Flatten(0)).eval()
+    path = tmp_path / "m.onnx"
+    export_onnx(net, torch.zeros(1, 3, 224, 224), path)
+    x = np.random.default_rng(0).normal(size=(1, 3, 224, 224)).astype(np.float32)
+    with torch.inference_mode():
+        ref = net(torch.from_numpy(x)).numpy()
+    scorer = load_scorer(path)
+    assert isinstance(scorer, OnnxScorer)
+    np.testing.assert_allclose(scorer(x), ref, rtol=1e-4, atol=1e-5)
+    with pytest.raises(ValueError):
+        load_scorer(tmp_path / "m.pt")
+
+
+def test_serving_modules_do_not_import_torch():
+    import subprocess
+    import sys
+
+    code = ("import sys; import kyc_liveness.serve.app, kyc_liveness.serve.service, "
+            "kyc_liveness.serve.scoring; print('torch' in sys.modules)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"

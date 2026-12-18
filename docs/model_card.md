@@ -13,7 +13,7 @@ Format after Mitchell et al., *Model Cards for Model Reporting* (2019). Numbers 
 | Input | 224 × 224 RGB face crop, 1.5 × the detector box, aligned to the training box geometry |
 | Training | Binary cross-entropy, AdamW (lr 3e-4, wd 1e-4), 1-epoch warm-up + cosine, AMP, gradient clipping, early stopping on val (patience 4, best epoch 6), seed 0, deterministic; config `configs/debiased.yaml` |
 | Key training choice | Class-blind capture-pipeline augmentation (random down-scaling + JPEG q30–90 on both classes) to remove a compression shortcut |
-| Serving | FastAPI service: YuNet detector → aligned crop → quality gate → model → accept / retry / reject |
+| Serving | FastAPI service: YuNet detector → aligned crop → quality gate → model (ONNX Runtime, no PyTorch) → accept / retry / reject |
 | Versions | `model_version` = run, variant and SHA-256 prefix of the model file (e.g. `debiased_mnv3s-fp32-633c6fafe39a`) |
 | Author | Student portfolio project, 2026. Not a product. |
 | Licence | Code MIT. Weights and scores fall under the CelebA-Spoof non-commercial research licence and are not distributed. |
@@ -154,7 +154,7 @@ framing (1.5 × the face box), which the service restores by aligning its crop. 
 
 89.0% of genuine users accepted, 84.3% of attacks rejected. Attacks accepted: 0 of 300.
 Genuine users rejected: 0 of 300 (95% upper bound ≈ 1% each). The rest were asked to retry,
-mostly for image quality. Median latency: 41 ms.
+mostly for image quality. Median latency: 36 ms on ONNX Runtime.
 
 ## Ethical considerations
 
