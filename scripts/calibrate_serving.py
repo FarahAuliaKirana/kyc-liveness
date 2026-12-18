@@ -37,7 +37,7 @@ from kyc_liveness.eval.report import operating_thresholds
 from kyc_liveness.eval.robustness import Blur, LowLight
 from kyc_liveness.models.backbone import build_model
 from kyc_liveness.serve import quality as q
-from kyc_liveness.serve.detector import CropAlignment, HaarFaceDetector, aligned_crop, calibrate
+from kyc_liveness.serve.detector import CropAlignment, aligned_crop, build_detector, calibrate
 from kyc_liveness.serve.quality import QualityThresholds
 from kyc_liveness.train.callbacks import load_checkpoint
 from kyc_liveness.train.config import load_dotenv
@@ -61,6 +61,9 @@ def main() -> int:
     ap.add_argument("run_dir", type=Path)
     ap.add_argument("--images", type=int, default=3000, help="half live, half spoof")
     ap.add_argument("--out", type=Path, default=Path("serving/calibration.json"))
+    ap.add_argument("--detector", choices=["haar", "yunet"], default="yunet")
+    ap.add_argument("--detector-path", help="YuNet .onnx (opencv_zoo face_detection_yunet)")
+    ap.add_argument("--detect-side", type=int, default=480)
     args = ap.parse_args()
 
     load_dotenv()
@@ -91,7 +94,7 @@ def main() -> int:
             return torch.sigmoid(torch.cat([model(b) for b in x.split(64)])).numpy()
 
     # ---- pass 1: detect, collect alignment pairs per stage -----------------------
-    detector = HaarFaceDetector()
+    detector = build_detector(args.detector, args.detector_path, args.detect_side)
     recs, pairs = [], {}
     for row in sample.itertuples():
         image = load(row.path)
@@ -187,6 +190,8 @@ def main() -> int:
     n = {s: int((sample.is_spoof == s).sum()) for s in (0, 1)}
     report = {
         "source": "val split, original images", "images": len(recs),
+        "detector": args.detector, "detect_side": args.detect_side,
+        "detector_source": str(Path(args.detector_path).resolve()) if args.detector_path else None,
         "detection_stage_pairs": {s: len(p) for s, p in pairs.items()},
         "alignment": align.__dict__,
         "stage_alignment": {s: a.__dict__ for s, a in stage_align.items()},

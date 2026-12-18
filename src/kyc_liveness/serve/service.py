@@ -34,6 +34,9 @@ class ServingConfig:
     crop_scale: float = 1.5
     max_side: int = 1024                  # downscale big phone photos first
     multi_face_ratio: float = 0.5         # 2nd face area / main face area that triggers retry
+    detector: str = "haar"                # haar | yunet
+    detector_path: str | None = None      # yunet .onnx, relative to the config file
+    detect_side: int = 480                # yunet runs on a copy this size (box scaled back)
     alignment: CropAlignment = field(default_factory=CropAlignment)
     # Per detector stage (e.g. the alt2 cascade draws different boxes); falls back
     # to ``alignment`` for a stage without enough calibration pairs.
@@ -79,12 +82,14 @@ class LivenessService:
 
     @classmethod
     def from_config(cls, path: str | Path) -> LivenessService:
-        from kyc_liveness.serve.detector import HaarFaceDetector
+        from kyc_liveness.serve.detector import build_detector
 
         cfg = ServingConfig.load(path)
-        model = torch.jit.load(str(Path(path).parent / cfg.model_path), map_location="cpu")
+        base = Path(path).parent
+        model = torch.jit.load(str(base / cfg.model_path), map_location="cpu")
         model.eval()
-        return cls(model, HaarFaceDetector(), cfg)
+        det_path = str(base / cfg.detector_path) if cfg.detector_path else None
+        return cls(model, build_detector(cfg.detector, det_path, cfg.detect_side), cfg)
 
     def prepare(self, image: Image.Image) -> Image.Image:
         """Upright (EXIF), RGB, and no bigger than ``max_side``.

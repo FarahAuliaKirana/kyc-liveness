@@ -203,3 +203,12 @@ def test_rejects_non_image_and_oversized(client):
 
 def test_missing_file_is_422(client):
     assert client.post("/liveness").status_code == 422
+
+
+def test_build_detector_validates():
+    from kyc_liveness.serve.detector import build_detector
+
+    with pytest.raises(ValueError):
+        build_detector("yunet")          # needs the .onnx path
+    with pytest.raises(ValueError):
+        build_detector("mtcnn")

@@ -62,12 +62,20 @@ def main() -> int:
     policy, cost = best_policy(val.score, val.is_spoof, CostAssumptions(), three_way=True)
 
     calib = json.loads(args.calibration.read_text())
+    detector = calib.get("detector", "haar")
+    detector_path = None
+    if detector == "yunet":  # ship the detector next to the model: one folder to mount
+        src = Path(calib["detector_source"])
+        detector_path = "yunet.onnx"
+        shutil.copyfile(src, out / detector_path)
     sha = file_sha256(out / "model.ts")
     config = ServingConfig(
         model_path="model.ts",
         model_version=f"{cfg['run_name']}-{args.model}-{sha[:12]}",
         t_accept=policy.t_accept, t_reject=policy.t_reject,
         image_size=cfg["data"]["image_size"],
+        detector=detector, detector_path=detector_path,
+        detect_side=calib.get("detect_side", 480),
         alignment=CropAlignment(**calib["alignment"]),
         stage_alignment={k: CropAlignment(**v)
                          for k, v in calib.get("stage_alignment", {}).items()},
