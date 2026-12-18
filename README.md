@@ -1,6 +1,6 @@
 # kyc-liveness
 
-![CI](https://github.com/OWNER/kyc-liveness/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/FarahAuliaKirana/kyc-liveness/actions/workflows/ci.yml/badge.svg)
 
 Passive face liveness (presentation attack detection, PAD) for eKYC selfie checks, in plain
 PyTorch. The model is small (MobileNetV3-Small, 1.5 M parameters), but the work is mostly about
