@@ -7,6 +7,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
+import sys
+import traceback
 from pathlib import Path
 
 import pandas as pd
@@ -73,4 +76,13 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        code = main()
+    except Exception:
+        traceback.print_exc()
+        code = 1
+    # Hard exit: after a crash (seen: CUDA OOM) persistent DataLoader workers can keep
+    # the interpreter alive forever, which silently stalls batch scripts like run_loao.ps1.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
