@@ -52,9 +52,12 @@ def main() -> int:
         raise SystemExit(f"{ts} missing: run scripts/quantize.py first")
     shutil.copyfile(ts, out / "model.ts")
 
+    # Preferred: val scores through the real serving path (Haar crop, quality gate),
+    # written by calibrate_serving.py for the FP32 model. Fallback: packed-crop scores.
     scores_path = args.run_dir / f"scores_val_{args.model}.csv"
-    if not scores_path.exists() and args.model == "fp32":
-        scores_path = args.run_dir / "scores_val.csv"  # GPU scores, near-identical to CPU FP32
+    if args.model == "fp32":
+        serving_path = args.run_dir / "serving_scores_val.csv"
+        scores_path = serving_path if serving_path.exists() else args.run_dir / "scores_val.csv"
     val = pd.read_csv(scores_path, keep_default_na=False)
     policy, cost = best_policy(val.score, val.is_spoof, CostAssumptions(), three_way=True)
 
@@ -66,6 +69,8 @@ def main() -> int:
         t_accept=policy.t_accept, t_reject=policy.t_reject,
         image_size=cfg["data"]["image_size"],
         alignment=CropAlignment(**calib["alignment"]),
+        stage_alignment={k: CropAlignment(**v)
+                         for k, v in calib.get("stage_alignment", {}).items()},
         quality=QualityThresholds(**calib["quality_thresholds"]),
     )
     config.save(out / "config.json")

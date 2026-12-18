@@ -35,14 +35,22 @@ class ServingConfig:
     max_side: int = 1024                  # downscale big phone photos first
     multi_face_ratio: float = 0.5         # 2nd face area / main face area that triggers retry
     alignment: CropAlignment = field(default_factory=CropAlignment)
+    # Per detector stage (e.g. the alt2 cascade draws different boxes); falls back
+    # to ``alignment`` for a stage without enough calibration pairs.
+    stage_alignment: dict[str, CropAlignment] = field(default_factory=dict)
     quality: QualityThresholds = field(default_factory=QualityThresholds)
 
     @classmethod
     def load(cls, path: str | Path) -> ServingConfig:
         d = json.loads(Path(path).read_text())
         d["alignment"] = CropAlignment(**d.get("alignment", {}))
+        d["stage_alignment"] = {k: CropAlignment(**v)
+                                for k, v in d.get("stage_alignment", {}).items()}
         d["quality"] = QualityThresholds(**d.get("quality", {}))
         return cls(**d)
+
+    def alignment_for(self, stage: str) -> CropAlignment:
+        return self.stage_alignment.get(stage, self.alignment)
 
     def save(self, path: str | Path) -> None:
         Path(path).write_text(json.dumps(asdict(self), indent=2))
@@ -100,7 +108,7 @@ class LivenessService:
         # (another person, or a photo held next to the face).
         if det.second_area_ratio >= c.multi_face_ratio:
             return Assessment(RETRY, None, ["multiple_faces"])
-        crop = aligned_crop(image, det.box, c.alignment, c.crop_scale)
+        crop = aligned_crop(image, det.box, c.alignment_for(det.stage), c.crop_scale)
         reasons = quality.check(crop, max(det.box.width, det.box.height), c.quality)
         if reasons:
             return Assessment(RETRY, None, reasons)

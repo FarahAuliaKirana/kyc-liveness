@@ -33,6 +33,7 @@ from __future__ import annotations
 import io
 import random
 
+import numpy as np
 import torch
 from PIL import Image
 from torchvision.transforms import v2
@@ -63,9 +64,36 @@ IMAGENET_MEAN = (0.485, 0.456, 0.406)  # backbones are ImageNet-pretrained
 IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
-def train_transform(size: int = 224, pipeline_aug: bool = False) -> v2.Compose:
+class RandomLowLight:
+    """With probability ``p``: darken with a random gamma and add sensor-like noise.
+
+    Class-blind like :class:`RandomCapturePipeline`. Motivation: in dim light the
+    debiased model rejected 6% of genuine val faces and accepted 3% of attacks.
+    Brightening dark crops at inference halved the false rejects but doubled the
+    accepted attacks (it helps attackers too), so the fix belongs in training.
+    """
+
+    def __init__(self, p: float = 0.25, gamma: tuple[float, float] = (1.4, 2.6),
+                 noise: tuple[float, float] = (2.0, 8.0)):
+        self.p, self.gamma, self.noise = p, gamma, noise
+
+    def __call__(self, im: Image.Image) -> Image.Image:
+        if random.random() >= self.p:
+            return im
+        a = np.asarray(im, dtype=np.float32) / 255.0
+        a = a ** random.uniform(*self.gamma) * 255.0
+        rng = np.random.default_rng(random.getrandbits(32))  # seeded via worker_init_fn
+        a = a + rng.normal(0.0, random.uniform(*self.noise), a.shape)
+        return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def train_transform(size: int = 224, pipeline_aug: bool = False,
+                    lowlight_aug: bool = False) -> v2.Compose:
     return v2.Compose([
-        *([RandomCapturePipeline()] if pipeline_aug else []),  # on PIL, before tensors
+        # Light first (a dark scene is dark before the camera encodes it), then the
+        # capture pipeline. Both on PIL, before tensors.
+        *([RandomLowLight()] if lowlight_aug else []),
+        *([RandomCapturePipeline()] if pipeline_aug else []),
         v2.ToImage(),
         v2.RandomResizedCrop(size, scale=(0.8, 1.0), ratio=(0.9, 1.1), antialias=True),
         v2.RandomHorizontalFlip(),

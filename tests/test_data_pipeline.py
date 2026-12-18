@@ -114,6 +114,23 @@ def test_capture_pipeline_aug_keeps_size_and_changes_pixels():
     assert train_transform(224, pipeline_aug=True)(im).shape == (3, 224, 224)
 
 
+def test_lowlight_aug_darkens_and_is_seedable():
+    import random
+
+    from kyc_liveness.data.transforms import RandomLowLight
+
+    im = Image.fromarray(np.full((64, 64, 3), 140, dtype=np.uint8))
+    random.seed(1)
+    a = np.asarray(RandomLowLight(p=1.0)(im))
+    random.seed(1)
+    b = np.asarray(RandomLowLight(p=1.0)(im))
+    assert a.mean() < 100                  # gamma > 1 darkens mid-grey
+    assert np.array_equal(a, b)            # same seed, same output (determinism)
+    assert RandomLowLight(p=0.0)(im) is im
+    out = train_transform(224, pipeline_aug=True, lowlight_aug=True)(im)
+    assert out.shape == (3, 224, 224)
+
+
 def test_dataloader_batches(tmp_path):
     m = _fake_data(tmp_path)
     loader = DataLoader(LivenessDataset(m, tmp_path, None, eval_transform(128)), batch_size=4)

@@ -54,7 +54,8 @@ def main() -> int:
     packs = Path(cfg.data.packs)
     size = cfg.data.image_size
     train_ds = PackedLivenessDataset(manifest, packs / "train", "train",
-                                     train_transform(size, cfg.data.pipeline_aug))
+                                     train_transform(size, cfg.data.pipeline_aug,
+                                                     cfg.data.lowlight_aug))
     val_ds = PackedLivenessDataset(manifest, packs / "val", "val", eval_transform(size))
     print(f"train {len(train_ds):,} images (missing {train_ds.missing:,}), "
           f"val {len(val_ds):,} (missing {val_ds.missing:,})")

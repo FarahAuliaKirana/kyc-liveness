@@ -140,6 +140,36 @@ def test_aligned_crop_is_square_and_scaled():
     assert bigger.size == (360, 360)
 
 
+def test_config_roundtrip_and_stage_alignment(tmp_path):
+    cfg = ServingConfig(model_path="m.ts", model_version="v", t_accept=0.1, t_reject=0.9,
+                        alignment=CropAlignment(1.1), stage_alignment={"alt2": CropAlignment(1.3)})
+    cfg.save(tmp_path / "c.json")
+    back = ServingConfig.load(tmp_path / "c.json")
+    assert back == cfg
+    assert back.alignment_for("alt2").side_ratio == 1.3
+    assert back.alignment_for("rot").side_ratio == 1.1  # no stage entry -> global
+
+
+def test_service_uses_stage_alignment():
+    seen = []
+
+    class Scorer(FixedScorer):
+        def __call__(self, x):
+            seen.append(x)
+            return super().__call__(x)
+
+    base = dict(model_path="u", model_version="v", t_accept=0.2, t_reject=0.8,
+                quality=QualityThresholds(min_sharpness=0))
+    im = _image(size=(800, 800))
+    outs = []
+    for stage_align in ({}, {"alt2": CropAlignment(side_ratio=1.5)}):
+        svc = LivenessService(Scorer(0.05), lambda _: Detection(FACE, 1, 0.0, "alt2"),
+                              ServingConfig(**base, stage_alignment=stage_align))
+        svc.assess(im)
+        outs.append(seen[-1])
+    assert not torch.equal(outs[0], outs[1])  # different crop reached the model
+
+
 # ---- HTTP contract ------------------------------------------------------------
 
 @pytest.fixture
