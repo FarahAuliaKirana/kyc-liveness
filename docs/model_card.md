@@ -137,6 +137,14 @@ A separate model is trained without one attack group, which is also removed from
 | replay | 3.4% | 0.1% |
 | paper cut, 3D mask | pending | |
 
+### Explainability and framing
+
+Mean Grad-CAM puts print and replay evidence partly on the crop's edges (bezels, paper edges)
+and mask evidence on the face. Cropping to the face alone raises attacks accepted only from
+1.2% to 2.7%, but genuine users rejected from 1.3% to 7.0%: the model depends on the trained
+framing (1.5 × the face box), which the service restores by aligning its crop. See
+[reports/explainability.md](../reports/explainability.md).
+
 ### End to end through the API (600 test images, CPU)
 
 89.0% of genuine users accepted, 84.3% of attacks rejected. Attacks accepted: 0 of 300.

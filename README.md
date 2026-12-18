@@ -77,6 +77,8 @@ val threshold, 150 test subjects:
 | low light (gamma 2.2 + noise) | 11.5% | 8.1% |
 | blur (Gaussian r = 1.5): *genuine* rejected | 10.7% | 13.8% (quality gate on val: 13.8% → **0%**) |
 
+![Attacks accepted under each degradation, baseline vs debiased](reports/figures/robustness_apcer.png)
+
 Fix: a **class-blind capture-pipeline augmentation** (random down-scaling + JPEG q30–90 for both
 classes), so compression level carries no label information (`configs/debiased.yaml`). The clean
 numbers got worse; the baseline's were inflated by the shortcut. Details:
@@ -157,6 +159,17 @@ print dots). Keeping those in FP32 restores AUC 0.9998, and they hold only 0.7% 
 parameters. Full-split FP32 vs INT8 table (size, CPU latency, APCER/BPCER): *pending, queued
 behind the leave-one-attack-out runs*.
 
+### 7. Explainability: a Grad-CAM hypothesis, tested
+
+Mean Grad-CAM per attack type (averages over 96 crops, so no face is shown) put the strongest
+print and replay evidence in the **corners** of the crop: bezels and paper edges, not the face.
+Masks are judged from the face. If detection rested on the corners, an attacker could hold the
+screen closer. A counterfactual tested it by cropping to the face only: attacks accepted
+rose only from 1.2% to 2.7%, so the face texture still carries most of the evidence. Genuine
+users paid instead (BPCER 1.3% → 7.0%), because the model knows one framing. That framing is
+why the serving crop is aligned to the training box. Details and maps:
+[reports/explainability.md](reports/explainability.md).
+
 ## Evaluation protocol
 
 | | |
@@ -212,6 +225,9 @@ python scripts/train.py configs/debiased.yaml
 python scripts/evaluate.py runs/debiased_mnv3s          # test metrics, CIs, breakdowns
 python scripts/probe_metadata.py $D $D/manifest.csv   # the shortcut probe
 python scripts/eval_robustness.py runs/debiased_mnv3s   # degradations + counterfactual
+python scripts/gradcam.py runs/debiased_mnv3s --compare runs/baseline_mnv3s
+python scripts/eval_framing.py runs/debiased_mnv3s      # context-removal test
+python scripts/plot_figures.py runs/debiased_mnv3s runs/baseline_mnv3s
 python scripts/decide.py runs/debiased_mnv3s            # cost-based policies
 powershell -File scripts/run_loao.ps1                   # leave-one-attack-out, 4 models
 python scripts/quantize.py runs/debiased_mnv3s --variant mixed --with-fp32
@@ -268,7 +284,8 @@ src/kyc_liveness/
   models/                torchvision backbone with a single-logit head
   train/                 hand-written loop: AMP, warm-up + cosine, early stopping,
                          atomic checkpoints, full seeding, typed YAML config
-  eval/                  ISO 30107-3 metrics, subject bootstrap, report, robustness suite
+  eval/                  ISO 30107-3 metrics, subject bootstrap, report, robustness suite,
+                         Grad-CAM
   decision/              cost model and accept / retry / reject policy search
   quant/                 static PTQ with mixed precision, TorchScript and ONNX export
   serve/                 detectors + alignment, quality gate, service, FastAPI app

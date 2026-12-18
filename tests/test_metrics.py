@@ -143,3 +143,44 @@ def test_bootstrap_fails_if_metric_mostly_undefined():
 
     with pytest.raises(ValueError):
         subject_bootstrap_ci(df, picky, n_boot=50)
+
+
+def test_gradcam_finds_the_evidence_region():
+    import torch
+    from torch import nn
+
+    from kyc_liveness.eval.gradcam import GradCAM
+
+    class Net(nn.Module):
+        # logit = mean activation; Grad-CAM weights are pooled gradients, so the map
+        # follows the activations: it must light up only where the input has signal
+        def __init__(self):
+            super().__init__()
+            self.conv = nn.Conv2d(1, 2, 1)
+
+        def forward(self, x):
+            return torch.relu(self.conv(x)).mean(dim=(1, 2, 3))
+
+    net = Net()
+    with torch.no_grad():
+        net.conv.weight.fill_(1.0)
+        net.conv.bias.zero_()
+    x = torch.zeros(3, 1, 8, 8)
+    x[:, :, :4, :4] = torch.rand(3, 1, 4, 4) + 0.1
+    cams, logits = GradCAM(net, net.conv)(x)
+    assert cams.shape == (3, 8, 8) and logits.shape == (3,)
+    assert cams[:, :4, :4].min() > 0 and cams[:, 4:, :].max() == 0
+    assert torch.allclose(cams.flatten(1).amax(1), torch.ones(3))
+
+
+def test_face_share_of_uniform_map_is_box_area():
+    import torch
+
+    from kyc_liveness.eval.gradcam import face_mask, face_share
+
+    m = face_mask(224)
+    assert abs(face_share(torch.ones(2, 224, 224), m)[0].item() - m.float().mean().item()) < 1e-6
+    assert abs(m.float().mean().item() - 1 / 1.5**2) < 0.01
+    centre = torch.zeros(1, 224, 224)
+    centre[0, 100:120, 100:120] = 1
+    assert face_share(centre, m).item() == 1.0
