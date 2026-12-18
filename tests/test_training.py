@@ -130,3 +130,64 @@ def test_val_metrics_join_by_index():
     # scores arrive in shuffled index order; metrics must join by index
     m = val_metrics(frame, idx=[3, 0, 2, 1], scores=[0.9, 0.1, 0.8, 0.2])
     assert m["val_eer"] == 0.0
+
+
+# ---- auxiliary loss for unseen attacks ---------------------------------------------
+
+@pytest.mark.parametrize("name", ["mobilenet_v3_small", "efficientnet_b0"])
+def test_forward_with_embedding_matches_forward(name):
+    model = build_model(name, pretrained=False).eval()
+    x = torch.randn(2, 3, 224, 224)
+    with torch.no_grad():
+        logits, emb = model.forward_with_embedding(x)
+        assert torch.allclose(logits, model(x), atol=1e-5)
+    assert emb.shape[0] == 2 and emb.ndim == 2
+
+
+def test_live_compact_loss_values():
+    from kyc_liveness.train.losses import live_compact_loss
+
+    e = torch.tensor([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+    # two identical genuine points, attack at distance sqrt(2) > margin 1 -> 0
+    assert live_compact_loss(e, torch.tensor([0, 0, 1]), margin=1.0).item() == pytest.approx(0.0)
+    # margin 2: hinge (2 - sqrt 2)^2
+    v = live_compact_loss(e, torch.tensor([0, 0, 1]), margin=2.0).item()
+    assert v == pytest.approx((2 - 2**0.5) ** 2, rel=1e-5)
+    # genuine points apart: compactness = mean squared distance to their mean = 0.5
+    v = live_compact_loss(e[[0, 2]], torch.tensor([0, 0]), margin=1.0).item()
+    assert v == pytest.approx(0.5, rel=1e-5)
+    # scale does not matter (embeddings are normalised); one genuine point -> no loss
+    assert live_compact_loss(e * 7, torch.tensor([0, 0, 1]), 2.0).item() == pytest.approx(
+        (2 - 2**0.5) ** 2, rel=1e-5)
+    assert live_compact_loss(e, torch.tensor([0, 1, 1]), 2.0).item() == 0.0
+
+
+def test_live_compact_loss_pulls_genuine_and_pushes_attacks():
+    from kyc_liveness.train.losses import live_compact_loss
+
+    torch.manual_seed(0)
+    e = torch.randn(16, 8, requires_grad=True)
+    y = torch.arange(16) % 2
+    opt = torch.optim.SGD([e], lr=0.5)
+    first = live_compact_loss(e, y, 1.0).item()
+    for _ in range(200):
+        opt.zero_grad()
+        live_compact_loss(e, y, 1.0).backward()
+        opt.step()
+    z = torch.nn.functional.normalize(e.detach(), dim=1)
+    centre = z[y == 0].mean(0)
+    assert live_compact_loss(e, y, 1.0).item() < 0.1 * first
+    assert (z[y == 1] - centre).norm(dim=1).min() > 0.9
+
+
+def test_overfit_one_batch_with_aux_loss():
+    seed_everything(0, deterministic=False)
+    model = build_model("mobilenet_v3_small", pretrained=False)
+    loader = DataLoader(_batch(), batch_size=8)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    scaler = torch.amp.GradScaler("cpu", enabled=False)
+    args = (model, loader, opt, scaler, None, torch.device("cpu"), False, 5.0, 0.5, 1.0)
+    first = train_one_epoch(*args)
+    for _ in range(150):
+        last = train_one_epoch(*args)
+    assert last < 0.1 < first

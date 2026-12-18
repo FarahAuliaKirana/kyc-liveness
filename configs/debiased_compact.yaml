@@ -1,0 +1,33 @@
+# debiased.yaml + an auxiliary loss for attack types never seen in training
+# (src/kyc_liveness/train/losses.py): genuine embeddings pulled together, every
+# attack pushed a margin away from them. Weight and margin are set a priori,
+# not tuned: tuning them on the leave-one-attack-out results would leak the
+# held-out attacks into model selection.
+
+run_name: debiased_compact_mnv3s
+seed: 0
+deterministic: true
+output_dir: runs
+
+data:
+  manifest: ${KYC_DATA_DIR}/manifest.csv
+  packs: ${KYC_DATA_DIR}/packed/crop256_s1.5
+  image_size: 224
+  num_workers: 8
+  pipeline_aug: true
+
+model:
+  name: mobilenet_v3_small
+  pretrained: true
+
+train:
+  epochs: 20
+  batch_size: 64
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  warmup_epochs: 1
+  amp: true
+  grad_clip: 5.0
+  patience: 4
+  live_compact_weight: 0.5
+  live_compact_margin: 1.0

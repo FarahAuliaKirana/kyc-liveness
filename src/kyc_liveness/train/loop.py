@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader
 from kyc_liveness.eval.metrics import bpcer_at_apcer, eer
 from kyc_liveness.train.callbacks import EarlyStopping, save_checkpoint, warmup_cosine
 from kyc_liveness.train.config import Config
+from kyc_liveness.train.losses import live_compact_loss
 
 
 def train_one_epoch(
@@ -33,7 +34,10 @@ def train_one_epoch(
     device: torch.device,
     amp: bool,
     grad_clip: float | None,
+    aux_weight: float = 0.0,
+    aux_margin: float = 1.0,
 ) -> float:
+    """Mean training loss. ``aux_weight`` > 0 adds the live-compactness loss."""
     model.train()  # BatchNorm uses batch statistics, dropout is active
     loss_fn = nn.BCEWithLogitsLoss()
     total, n = 0.0, 0
@@ -44,8 +48,12 @@ def train_one_epoch(
         # fp16 autocast: matmuls/convs run in half precision (faster, half the memory);
         # reductions such as the loss stay in fp32.
         with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
-            logits = model(x)
-            loss = loss_fn(logits, y)
+            if aux_weight > 0:
+                logits, emb = model.forward_with_embedding(x)
+                loss = loss_fn(logits, y) + aux_weight * live_compact_loss(emb, y, aux_margin)
+            else:
+                logits = model(x)
+                loss = loss_fn(logits, y)
         # fp16 gradients can underflow to 0; GradScaler multiplies the loss first,
         # then divides the gradients back before the step (and skips the step if
         # any gradient became inf/nan).
@@ -133,7 +141,8 @@ def fit(
     for epoch in range(1, t.epochs + 1):
         start = time.perf_counter()
         train_loss = train_one_epoch(
-            model, train_loader, optimizer, scaler, scheduler, device, amp, t.grad_clip
+            model, train_loader, optimizer, scaler, scheduler, device, amp, t.grad_clip,
+            t.live_compact_weight, t.live_compact_margin,
         )
         idx, scores, val_loss = predict(model, val_loader, device, amp)
         row = {

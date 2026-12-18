@@ -43,6 +43,9 @@ class TrainConfig:
     amp: bool = True
     grad_clip: float | None = 5.0
     patience: int = 4
+    # Auxiliary loss for unseen attacks (train/losses.py): weight 0 = off.
+    live_compact_weight: float = 0.0
+    live_compact_margin: float = 1.0
 
 
 @dataclass

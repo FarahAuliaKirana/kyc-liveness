@@ -20,6 +20,17 @@ class LivenessNet(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.backbone(x).squeeze(-1)  # (B, 1) -> (B,) logits
 
+    def forward_with_embedding(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """(logits (B,), embedding (B, D)): the input of the last linear layer.
+
+        Same computation as ``forward`` (torchvision's MobileNetV3/EfficientNet:
+        features -> avgpool -> flatten -> classifier), split before the head.
+        """
+        net = self.backbone
+        h = torch.flatten(net.avgpool(net.features(x)), 1)
+        emb = net.classifier[:-1](h)
+        return net.classifier[-1](emb).squeeze(-1), emb
+
 
 def build_model(name: str = "mobilenet_v3_small", pretrained: bool = True) -> LivenessNet:
     if name == "mobilenet_v3_small":
