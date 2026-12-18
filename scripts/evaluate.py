@@ -19,7 +19,9 @@ import torch
 from torch.utils.data import DataLoader
 
 from kyc_liveness.data.packed import PackedLivenessDataset
+from kyc_liveness.data.protocols import hold_out_attacks
 from kyc_liveness.data.transforms import eval_transform
+from kyc_liveness.eval.metrics import eer
 from kyc_liveness.eval.report import breakdown, calibration, headline, operating_thresholds
 from kyc_liveness.models.backbone import build_model
 from kyc_liveness.train.callbacks import load_checkpoint
@@ -34,6 +36,20 @@ def score_split(model, manifest, packs: Path, split: str, size: int, device) -> 
     loader = DataLoader(ds, batch_size=256, num_workers=8, persistent_workers=False)
     idx, scores, _ = predict(model, loader, device, amp=device.type == "cuda")
     return ds.frame.iloc[idx].assign(score=scores).reset_index(drop=True)
+
+
+def unseen_summary(test: pd.DataFrame, threshold: float, groups: list[str]) -> dict:
+    """APCER on the held-out attacks at the val threshold, and EER of live vs those attacks."""
+    unseen = test[test.attack_group.isin(groups)]
+    seen = test[(test.is_spoof == 1) & ~test.attack_group.isin(groups)]
+    live = test[test.is_spoof == 0]
+    both = pd.concat([live, unseen])
+    return {
+        "apcer_unseen": float((unseen.score < threshold).mean()),
+        "apcer_seen": float((seen.score < threshold).mean()),
+        "eer_live_vs_unseen": eer(both.score, both.is_spoof)[0],
+        "unseen_images": len(unseen),
+    }
 
 
 def main() -> int:
@@ -53,6 +69,9 @@ def main() -> int:
 
     manifest = pd.read_csv(cfg["data"]["manifest"], dtype={"subject": str},
                            keep_default_na=False)
+    held_out = cfg["data"].get("exclude_attack_groups", [])
+    if held_out:  # val must match training: no held-out attacks in threshold choice
+        manifest = hold_out_attacks(manifest, held_out)
     packs = Path(cfg["data"]["packs"])
     scores = {}
     size = cfg["data"]["image_size"]
@@ -71,6 +90,9 @@ def main() -> int:
         report["breakdowns"][col] = breakdown(test, main_t, col).to_dict(orient="records")
     ece, _ = calibration(test)
     report["test_ece"] = ece
+    if held_out:
+        report["unseen"] = unseen_summary(test, main_t, held_out)
+        print(f"UNSEEN attacks {held_out}: {report['unseen']}")
 
     (args.run_dir / "report.json").write_text(json.dumps(report, indent=2))
     h = report["test"]["at_val_apcer0.01"]

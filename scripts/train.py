@@ -14,6 +14,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from kyc_liveness.data.packed import PackedLivenessDataset
+from kyc_liveness.data.protocols import hold_out_attacks
 from kyc_liveness.data.transforms import eval_transform, train_transform
 from kyc_liveness.models.backbone import build_model, count_parameters
 from kyc_liveness.train.config import load_config, load_dotenv
@@ -26,6 +27,7 @@ def main() -> int:
     ap.add_argument("config", type=Path)
     ap.add_argument("--epochs", type=int, help="override train.epochs (quick checks)")
     ap.add_argument("--limit-train", type=int, help="use only the first N train subjects")
+    ap.add_argument("--hold-out", help="attack group to leave out of train/val (LOAO)")
     args = ap.parse_args()
 
     load_dotenv()
@@ -36,6 +38,12 @@ def main() -> int:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     manifest = pd.read_csv(cfg.data.manifest, dtype={"subject": str}, keep_default_na=False)
+    if args.hold_out:
+        cfg.data.exclude_attack_groups = [args.hold_out]
+        cfg.run_name = f"{cfg.run_name}_loao_{args.hold_out}"
+    if cfg.data.exclude_attack_groups:
+        manifest = hold_out_attacks(manifest, cfg.data.exclude_attack_groups)
+        print(f"held out from train/val: {cfg.data.exclude_attack_groups}")
     if args.limit_train:
         keep = sorted(manifest[manifest.split == "train"].subject.unique())[: args.limit_train]
         manifest = manifest[(manifest.split != "train") | manifest.subject.isin(keep)]

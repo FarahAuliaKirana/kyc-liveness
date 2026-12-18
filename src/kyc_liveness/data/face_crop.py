@@ -49,7 +49,9 @@ def to_image_coords(box: Box, image_w: int, image_h: int) -> Box:
     return Box(box.left * sx, box.top * sy, box.width * sx, box.height * sy)
 
 
-def square_crop_box(box: Box, scale: float, image_w: int, image_h: int) -> tuple[int, int, int, int]:
+def square_crop_box(
+    box: Box, scale: float, image_w: int, image_h: int
+) -> tuple[int, int, int, int]:
     """Square (left, top, right, bottom) around the face centre, side = scale * max(w, h).
 
     The square is shifted (not shrunk) to stay inside the image when possible,

@@ -21,6 +21,9 @@ class DataConfig:
     image_size: int = 224
     num_workers: int = 8
     pipeline_aug: bool = False  # class-blind JPEG/resolution randomisation (see transforms)
+    # Leave-one-attack-out: these attack groups are removed from train AND val, so
+    # neither training, early stopping nor threshold choice ever sees them.
+    exclude_attack_groups: list[str] = field(default_factory=list)
 
 
 @dataclass
