@@ -36,6 +36,7 @@ def main() -> int:
     ap.add_argument("--model", choices=["fp32", "int8_mixed"], default="fp32")
     ap.add_argument("--calibration", type=Path, default=Path("serving/calibration.json"))
     ap.add_argument("--out-root", type=Path, default=Path("serving/models"))
+    ap.add_argument("--detector-path", type=Path, help="YuNet .onnx used in calibration")
     args = ap.parse_args()
 
     state = load_checkpoint(args.run_dir / "best.pt")
@@ -65,7 +66,9 @@ def main() -> int:
     detector = calib.get("detector", "haar")
     detector_path = None
     if detector == "yunet":  # ship the detector next to the model: one folder to mount
-        src = Path(calib["detector_source"])
+        if not args.detector_path:
+            raise SystemExit(f"--detector-path required (calibrated with {calib['detector_file']})")
+        src = args.detector_path
         detector_path = "yunet.onnx"
         shutil.copyfile(src, out / detector_path)
     sha = file_sha256(out / "model.ts")

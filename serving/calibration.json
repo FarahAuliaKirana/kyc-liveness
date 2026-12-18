@@ -3,7 +3,6 @@
   "images": 3000,
   "detector": "yunet",
   "detect_side": 480,
-  "detector_file": "face_detection_yunet_2023mar.onnx",
   "detection_stage_pairs": {
     "yunet": 2936
   },
@@ -81,5 +80,6 @@
       "quality:face_too_small": 0.004
     }
   },
-  "serving_scores": "runs\\debiased_mnv3s\\serving_scores_val.csv"
+  "serving_scores": "<run_dir>/serving_scores_val.csv",
+  "detector_file": "face_detection_yunet_2023mar.onnx"
 }

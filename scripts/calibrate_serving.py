@@ -191,7 +191,8 @@ def main() -> int:
     report = {
         "source": "val split, original images", "images": len(recs),
         "detector": args.detector, "detect_side": args.detect_side,
-        "detector_source": str(Path(args.detector_path).resolve()) if args.detector_path else None,
+        # File name only: the committed calibration must not carry local paths.
+        "detector_file": Path(args.detector_path).name if args.detector_path else None,
         "detection_stage_pairs": {s: len(p) for s, p in pairs.items()},
         "alignment": align.__dict__,
         "stage_alignment": {s: a.__dict__ for s, a in stage_align.items()},
