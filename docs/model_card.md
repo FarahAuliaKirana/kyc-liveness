@@ -188,4 +188,6 @@ mostly for image quality. Median latency: 36 ms on ONNX Runtime.
 4. **Pair it with an injection-attack defence** (device attestation, camera-stream integrity);
    passive PAD does not see injected frames.
 5. **INT8 variant:** keep the first four blocks in FP32; quantizing them collapses the model
-   (val AUC 0.9997 → 0.61). Use the mixed-precision variant and re-check metrics after export.
+   (val AUC 0.9997 → 0.61). The mixed-precision variant is 3× smaller (2.1 MB) with errors inside
+   FP32's confidence intervals, but not faster on CPU; the served model is FP32 on ONNX Runtime
+   (3.5 ms per image, 1 thread).

@@ -32,7 +32,7 @@ validation. 95% CIs come from a bootstrap that resamples *subjects*, not images.
 | End to end: attacks accepted / genuine rejected | **0 / 300 and 0 / 300** | each ≤ 1% (rule of three) |
 | Cost per 1,000 onboarding attempts, accept / retry / reject vs. APCER-1% threshold | Rp 0.64 M vs Rp 2.19 M | assumptions below |
 | Unseen attack types (leave-one-attack-out), attacks accepted | 3.4% (replay) to 15.6% (3D mask) | vs ≤ 0.5% for known types |
-| INT8 (mixed precision) vs FP32: size, CPU latency, test metrics | *pending, queued* | |
+| Model size / CPU latency, batch 1, 1 thread: FP32 on ONNX Runtime (served) vs INT8 mixed | 6.1 MB, 3.5 ms vs 2.1 MB, 8.6 ms | INT8: 3× smaller, not faster |
 
 ## How it works
 
@@ -141,8 +141,13 @@ with AUC 0.999. At a 2% false-retry budget on clean genuine images it turns **al
 model's blur-induced false rejects (13.8%) into "please retake" instead of "rejected".
 
 One idea was rejected on evidence: brightening dark crops before scoring halved dark false
-rejects (6.0% → 2.7%) but **doubled accepted attacks** (3.3% → 6.0%). Low light is addressed in
-training instead (`configs/debiased_lowlight.yaml`, *queued*).
+rejects (6.0% → 2.7%) but **doubled accepted attacks** (3.3% → 6.0%).
+
+Training-time low-light augmentation (`configs/debiased_lowlight.yaml`) was tried next and **not
+adopted** either. It halved the EER on dark images (4.8% → 2.0%), so the model ranks dark faces
+better, but at the val-chosen threshold it rejected more genuine users, clean (1.35% → 2.48%,
+non-overlapping CIs) and dark (5.9% → 8.1%), and raised the three-way policy's cost (Rp 0.64 M →
+0.81 M per 1,000 attempts). Dark captures stay with the quality gate's `too_dark` retry.
 More in [reports/weaknesses.md](reports/weaknesses.md).
 
 ### 5. A decision priced in money, not ACER
@@ -165,14 +170,31 @@ Underestimating attack prevalence is the expensive mistake (tuned for 0.1%, faci
 per 1,000 attempts), so the retry/reject share should be monitored as a signal of attack pressure.
 See [reports/decision.md](reports/decision.md).
 
-### 6. INT8: quantizing everything broke the model
+### 6. INT8: quantizing everything broke the model, and the runtime mattered more
 
-Static post-training quantization of the whole network dropped val AUC from 0.9997 to **0.61**.
-Quantizing one block at a time (`scripts/quant_sensitivity.py`) put the damage in the first
-four blocks, which carry the fine, low-amplitude texture that spoof evidence lives in (moiré,
-print dots). Keeping those in FP32 restores AUC 0.9998, and they hold only 0.7% of the
-parameters. Full-split FP32 vs INT8 table (size, CPU latency, APCER/BPCER): *pending, queued
-behind the leave-one-attack-out runs*.
+Static post-training quantization (FX, onednn) of the whole network dropped val AUC from 0.9997
+to **0.61**; on test it rejects 99% of genuine users. Quantizing one block at a time
+(`scripts/quant_sensitivity.py`) put the damage in the earliest blocks (AUC 0.66 and 0.69 for
+blocks 0 and 1, 0.98 for block 3; every later block ≥ 0.9995). They carry the fine,
+low-amplitude texture that spoof evidence lives in (moiré, print dots). Keeping blocks 0–3 in
+FP32 fixes it, and they hold only 0.7% of the parameters.
+
+Full test split (CPU scores for both, each with its own val threshold; latency is batch 1,
+median of 300 runs after 30 warm-up runs, laptop CPU):
+
+| Model | Size | Latency, 1 thread | Latency, 4 threads | APCER_max | BPCER | EER |
+|---|---|---|---|---|---|---|
+| FP32, PyTorch (TorchScript) | 6.5 MB | 9.8 ms | 10.8 ms | 1.26% | 1.27% | 0.77% |
+| INT8 mixed, PyTorch | **2.1 MB** | 8.6 ms | 8.2 ms | 1.62% | 1.60% | 0.82% |
+| INT8 full, PyTorch | 2.1 MB | 10.6 ms | 8.3 ms | 0.91% | **99.0%** | 41.1% |
+| **FP32, ONNX Runtime** (served) | 6.1 MB | **3.5 ms** | **2.0 ms** | same as FP32 | | |
+
+INT8 mixed agrees with FP32 closely (score correlation 0.998, 0.2% of decisions flip) and its
+errors stay inside FP32's confidence intervals, so the drop is not significant. But it buys
+**size, not speed**: on this 1.5 M-parameter model the CPU time likely goes into memory traffic and
+the float blocks, and switching the runtime to ONNX Runtime was 2.8× faster than INT8 in
+PyTorch. Served model: FP32 on ONNX Runtime. INT8 mixed is the choice where download size
+matters (on-device).
 
 ### 7. Explainability: a Grad-CAM hypothesis, tested
 

@@ -67,7 +67,25 @@ Darkened val crops (gamma 2.2 + noise), threshold from val at APCER 1%:
 Brightening dark crops halves false rejects but nearly doubles accepted attacks,
 and an accepted attack costs ~33x a rejected genuine user in the cost model.
 **Rejected.** Instead: class-blind `RandomLowLight` training augmentation
-(`configs/debiased_lowlight.yaml`), queued for the GPU.
+(`configs/debiased_lowlight.yaml`, p = 0.25, gamma 1.4–2.6 plus noise).
+
+Result, full test split and the same 150-subject degradation suite:
+
+| | Debiased | + low-light augmentation |
+|---|---|---|
+| Clean: genuine rejected (BPCER) | **1.35%** [1.00, 1.72] | 2.48% [1.96, 3.06] |
+| Clean: worst attack accepted (APCER_max) | 1.35% | 0.98% |
+| Dark: EER | 4.80% | **2.04%** |
+| Dark: APCER_max / BPCER at the frozen threshold | 8.1% / 5.9% | 8.1% / 8.1% |
+| Cheap phone: APCER_max / BPCER | 5.0% / 2.0% | 2.9% / 4.3% |
+| Three-way policy cost per 1,000 attempts | **Rp 0.64 M** | Rp 0.81 M |
+
+The augmentation teaches the model to *rank* dark faces better (EER halved), but the
+val-chosen threshold moves (0.065 → 0.026) and more genuine users are rejected, clean
+and dark. Best epoch was 3, so the gain may also come from less training rather than
+the augmentation. **Not adopted**; dark captures stay with the quality gate's
+`too_dark` retry. A threshold or calibration per capture condition is the next thing
+to try, since the ranking improved.
 
 ## 3. Unseen attack types (leave-one-attack-out)
 
