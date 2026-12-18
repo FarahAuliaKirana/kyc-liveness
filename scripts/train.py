@@ -65,8 +65,13 @@ def main() -> int:
     )
     train_loader = DataLoader(train_ds, batch_size=cfg.train.batch_size, shuffle=True,
                               drop_last=True, generator=gen, **loader_kw)
+    # Val only decodes and resizes (no JPEG augmentation), so half the workers keep up.
+    # Both loaders are persistent; on Windows every worker maps the CUDA DLLs (~1.5 GB of
+    # commit memory), and 16 of them exhausted the page file during LOAO.
+    val_kw = {**loader_kw, "num_workers": max(1, cfg.data.num_workers // 2)}
+    val_kw["persistent_workers"] = val_kw["num_workers"] > 0 and cfg.data.num_workers > 0
     val_loader = DataLoader(val_ds, batch_size=cfg.train.batch_size * 2, shuffle=False,
-                            **loader_kw)
+                            **val_kw)
 
     model = build_model(cfg.model.name, cfg.model.pretrained)
     print(f"{cfg.model.name}: {count_parameters(model) / 1e6:.2f} M parameters on {device}")
