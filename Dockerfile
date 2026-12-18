@@ -21,7 +21,7 @@ RUN apt-get update \
 
 WORKDIR /app
 # CPU wheels first, in their own layer: ~10x smaller than CUDA and rarely change.
-RUN pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+RUN pip install "torch<2.16" "torchvision<0.30" --index-url https://download.pytorch.org/whl/cpu
 
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
