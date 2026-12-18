@@ -74,14 +74,16 @@ and an accepted attack costs ~33x a rejected genuine user in the cost model.
 Each model never saw the held-out group in training, early stopping or threshold
 choice (test, full split):
 
-| Held out | APCER unseen | APCER seen | EER live vs unseen |
+| Held out | APCER unseen (95% CI, by subject) | APCER seen | EER live vs unseen |
 |---|---|---|---|
-| print | **10.0%** | 0.5% | 2.6% |
-| replay | **3.4%** | 0.1% | 2.0% |
+| print | **10.0%** (7.1 – 13.2) | 0.5% | 2.6% |
+| replay | **3.4%** (2.2 – 5.0) | 0.1% | 2.0% |
+| paper cut | **4.0%** (1.8 – 6.3) | 0.2% | 3.0% |
+| 3D mask | **15.6%** (8.6 – 23.1), 33 subjects | 0.1% | 6.7% |
 
 The EER on unseen attacks stays low, so the model still *ranks* most new attacks
 above genuine faces; what fails is the threshold, tuned on known attacks. The
-three-way policy (chosen on val, which also lacks the group) absorbs part of it:
+three-way policy (chosen on val, which also lacks the group) helps for some groups only:
 
 | Held out | Policy | Unseen accepted | Unseen to retry | Genuine rejected |
 |---|---|---|---|---|
@@ -89,6 +91,15 @@ three-way policy (chosen on val, which also lacks the group) absorbs part of it:
 | print | accept/retry/reject | **6.1%** | 20.4% | 0.03% |
 | replay | binary APCER 1% | 3.4% | - | 1.00% |
 | replay | accept/retry/reject | **2.7%** | 14.8% | 0.12% |
+| paper cut | binary APCER 1% | 4.0% | - | 1.73% |
+| paper cut | accept/retry/reject | 5.9% | 19.0% | 0.05% |
+| 3D mask | binary APCER 1% | 15.5% | - | 1.65% |
+| 3D mask | accept/retry/reject | 17.7% | 29.4% | 0.07% |
+
+For paper cuts and 3D masks the three-way policy lets *more* unseen attacks through:
+its cost-optimal accept threshold is looser than the strict APCER-1% one. It always
+rejects far fewer genuine users, but it is not a defence against unseen attacks.
+3D masks are also harder to rank (EER 6.7%): a mask has a face's shape and shading.
 
 Mitigated, not solved: the remaining accepted unseen attacks score low and need a
 model that generalises across attack types (see next steps).

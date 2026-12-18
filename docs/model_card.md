@@ -131,11 +131,16 @@ subjects, so its estimates are not reliable.
 
 A separate model is trained without one attack group, which is also removed from validation.
 
-| Held out | Attacks accepted, unseen group | Attacks accepted, seen groups |
-|---|---|---|
-| print | 10.0% | 0.5% |
-| replay | 3.4% | 0.1% |
-| paper cut, 3D mask | pending | |
+| Held out | Unseen attacks accepted (95% CI, by subject) | Seen attacks accepted | EER, live vs unseen |
+|---|---|---|---|
+| print (photo, poster, A4) | **10.0%** (7.1 – 13.2) | 0.5% | 2.6% |
+| replay (PC, tablet, phone) | **3.4%** (2.2 – 5.0) | 0.1% | 2.0% |
+| paper cut masks | **4.0%** (1.8 – 6.3) | 0.2% | 3.0% |
+| 3D mask (33 test subjects) | **15.6%** (8.6 – 23.1) | 0.1% | 6.7% |
+
+3D masks have only 33 test subjects, hence the wide interval. The accept / retry / reject policy
+lowers unseen-attack acceptance for prints and replays but raises it for paper cuts and 3D
+masks; see the README.
 
 ### Explainability and framing
 
@@ -174,8 +179,8 @@ mostly for image quality. Median latency: 41 ms.
 
 1. **Domain gap.** Web photos are not phone selfies. Collect consented selfies from target
    devices, including low-end Android phones, and revalidate before trusting any number here.
-2. **Unseen attacks.** Expect worse performance on attack types missing from training (print
-   held out: 10% accepted). Track the retry / reject rate in production as an attack-pressure
+2. **Unseen attacks.** Expect much worse performance on attack types missing from training
+   (3.4% to 15.6% accepted; 3D masks worst). Track the retry / reject rate in production as an attack-pressure
    signal, and retrain when new attack types appear.
 3. **Threshold depends on prevalence and costs.** The cost assumptions (1% attack prevalence,
    Rp 5 M per accepted attack, Rp 150 k per rejected genuine user) are illustrative; re-run

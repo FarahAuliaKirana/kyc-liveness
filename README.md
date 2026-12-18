@@ -31,7 +31,7 @@ validation. 95% CIs come from a bootstrap that resamples *subjects*, not images.
 | **End to end through the API**, 600 test images: genuine accepted / attacks rejected | **89.0% / 84.3%** | rest → retry |
 | End to end: attacks accepted / genuine rejected | **0 / 300 and 0 / 300** | each ≤ 1% (rule of three) |
 | Cost per 1,000 onboarding attempts, accept / retry / reject vs. APCER-1% threshold | Rp 0.64 M vs Rp 2.19 M | assumptions below |
-| Unseen attack types (leave-one-attack-out), attacks accepted | print 10.0%, replay 3.4% | paper cut, 3D mask: *pending* |
+| Unseen attack types (leave-one-attack-out), attacks accepted | 3.4% (replay) to 15.6% (3D mask) | vs ≤ 0.5% for known types |
 | INT8 (mixed precision) vs FP32: size, CPU latency, test metrics | *pending, queued* | |
 
 ## How it works
@@ -90,17 +90,32 @@ Leave-one-attack-out (`scripts/run_loao.ps1`): each model never sees one attack 
 training, early stopping **or** threshold selection (it is removed from val too), then is tested
 on it.
 
-| Held out | Unseen attacks accepted | Seen attacks accepted | EER, live vs unseen |
+| Held out | Unseen attacks accepted (95% CI, by subject) | Seen attacks accepted | EER, live vs unseen |
 |---|---|---|---|
-| print (photo, poster, A4) | **10.0%** | 0.5% | 2.6% |
-| replay (PC, tablet, phone) | **3.4%** | 0.1% | 2.0% |
-| paper cut masks | *pending* | | |
-| 3D mask | *pending* | | |
+| print (photo, poster, A4) | **10.0%** (7.1 – 13.2) | 0.5% | 2.6% |
+| replay (PC, tablet, phone) | **3.4%** (2.2 – 5.0) | 0.1% | 2.0% |
+| paper cut masks | **4.0%** (1.8 – 6.3) | 0.2% | 3.0% |
+| 3D mask (33 test subjects) | **15.6%** (8.6 – 23.1) | 0.1% | 6.7% |
 
-The model still *ranks* most new attacks above genuine faces (low EER); what fails is a
-threshold tuned on known attacks. The accept / retry / reject policy absorbs part of it (print:
-10.0% → 6.1% accepted, 20% routed to a stronger check). Making the model itself generalise is the
-next modelling milestone.
+New attack types get through 19 to 170 times more often than known ones. For prints, replays and
+paper cuts the model still *ranks* most new attacks above genuine faces (EER 2–3%); what fails
+is a threshold tuned on known attacks. 3D masks are harder on both counts (EER 6.7%): a mask
+has a face's shape and shading, so the cues learnt from flat media do not carry over.
+
+Does the accept / retry / reject policy help? Only sometimes, and this is worth stating
+plainly. Policies chosen on val (which lacks the held-out group), unseen attacks accepted:
+
+| Held out | Binary (APCER 1% on val) | Accept / retry / reject | Sent to retry | Genuine rejected (binary → 3-way) |
+|---|---|---|---|---|
+| print | 10.0% | **6.1%** | 20% | 0.45% → 0.03% |
+| replay | 3.4% | **2.7%** | 15% | 1.00% → 0.12% |
+| paper cut | 4.0% | 5.9% | 19% | 1.73% → 0.05% |
+| 3D mask | 15.5% | 17.7% | 29% | 1.65% → 0.07% |
+
+The cost-optimal policy always rejects far fewer genuine users, but its accept threshold is
+looser than the strict APCER-1% one, so for paper cuts and 3D masks more unseen attacks get
+through. The policy cannot fix what the model cannot see; making the model itself generalise
+across attack types is the next modelling milestone.
 
 ### 3. The detector caused more friction than the model
 
@@ -307,7 +322,8 @@ The short version (full list in the [model card](docs/model_card.md)):
   degradation suite narrow that gap but do not close it. No result here is evidence of
   performance on a real KYC flow.
 - **Skin tone and other demographic factors were not measured.** CelebA-Spoof has no such labels.
-- **Unseen attack types are the weak point** (print: 10% accepted when never seen in training).
+- **Unseen attack types are the weak point**: 3.4% to 15.6% accepted when a type was never seen
+  in training (3D masks worst), against ≤ 0.5% for known types.
 - Illumination / environment labels exist only for attacks, so genuine-user error by lighting
   cannot be measured on this dataset.
 - Passive single-frame liveness only: no defence against injection attacks (virtual cameras,
