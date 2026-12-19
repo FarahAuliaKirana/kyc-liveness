@@ -43,4 +43,4 @@ venv/
 
 # --- Local config ---
 .env
-NOTES.local.md
+*.local.md
