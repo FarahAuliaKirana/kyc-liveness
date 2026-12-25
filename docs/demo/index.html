@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kyc-liveness: can a selfie check be fooled?</title>
+<meta name="description" content="Interactive results of a face liveness model for eKYC: what fools it, what fixing it cost, and where to set the decision.">
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:light;
+  --page:#f4f5f3; --surface:#fff; --ink:#191b1a; --ink2:#5b605d; --line:#dfe2de; --quiet:#d5d9d5; --mid:#a3aaa5;
+  --attack:#e05f1c; --genuine:#257de0; --press:#191b1a; --press-ink:#fff;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --page:#0e1110; --surface:#171b19; --ink:#eceeec; --ink2:#a2aaa5; --line:#2c322f; --quiet:#363d39; --mid:#6d7671;
+  --press:#eceeec; --press-ink:#131614;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main,header,footer{max-width:1040px;margin:0 auto;padding:0 24px}
+header{padding-top:56px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.025em;margin:0 0 16px;max-width:17ch;text-wrap:balance}
+h2{font-size:24px;line-height:1.25;letter-spacing:-.012em;margin:0 0 8px;text-wrap:balance}
+h3{font-size:15px;margin:0}
+p{margin:0 0 12px;max-width:66ch}
+.lead{font-size:18px}
+.soft{color:var(--ink2)}
+.small{font-size:14px}
+a{color:inherit;text-underline-offset:3px}
+section{margin-top:64px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;margin-top:20px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+button{font:inherit;font-size:15px;min-height:40px;padding:6px 14px;border-radius:8px;border:1px solid var(--mid);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--press);color:var(--press-ink);border-color:var(--press)}
+:focus-visible{outline:3px solid var(--genuine);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.two .panel{margin-top:20px}
+.big{font-size:52px;line-height:1;letter-spacing:-.03em;font-weight:650;margin:10px 0 2px}
+.dots{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin:18px 0 14px}
+.dots i{aspect-ratio:1;border-radius:50%;background:var(--quiet);transition:background .2s}
+.dots i.in{background:var(--attack)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--ink2)}
+.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--c)}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:8px}
+label{font-size:14px;color:var(--ink2);display:block}
+label b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ink)}
+.outcomes{display:grid;gap:20px;margin-top:24px}
+.bar{display:flex;gap:2px;height:22px;margin:8px 0;border-radius:4px;overflow:hidden}
+.bar i{display:block;min-width:0}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;font-size:14px;color:var(--ink2)}
+.trio b{display:block;color:var(--ink);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.trio .bad b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--c)}
+.cost{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:end;border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+.cost .big{font-size:36px}
+.assume{display:flex;flex-wrap:wrap;gap:16px;flex:1 1 420px}
+.assume label{flex:1 1 130px}
+.assume input{display:block;width:100%;font:inherit;color:var(--ink);background:var(--page);border:1px solid var(--mid);border-radius:6px;padding:7px 9px;margin-top:4px}
+.plot{position:relative;margin-top:24px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-size:12px;fill:var(--ink2)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.4;padding:7px 10px;border-radius:6px;opacity:0;white-space:nowrap;transform:translate(-50%,-110%)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}
+th,td{text-align:right;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--ink2)}
+summary{cursor:pointer;font-size:14px;padding:6px 0;margin-top:14px}
+.scroll{overflow-x:auto}
+.rows{display:grid;gap:18px;margin-top:6px}
+.row{display:grid;grid-template-columns:190px 1fr;gap:4px 16px;align-items:center}
+.row .t{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.row .t i{display:block;height:16px;border-radius:0 4px 4px 0;min-width:2px}
+.row .bars{display:grid;gap:3px;border-left:1px solid var(--mid)}
+footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid var(--line)}
+@media (max-width:720px){
+  .two,.sliders{grid-template-columns:1fr}
+  .two{gap:0} header{padding-top:36px} section{margin-top:48px}
+  main,header,footer{padding-left:16px;padding-right:16px} .panel{padding:18px}
+  .row{grid-template-columns:1fr} .trio{gap:8px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Can a selfie check be fooled by a photo of a face?</h1>
+  <p class="lead">When you open an account with a selfie, a liveness model decides whether a real person is in front of the camera, or a printout, a screen or a mask. I trained a small one in PyTorch, found out it was cheating, and fixed it. These are its real test results, and you can change the conditions yourself.</p>
+  <p class="soft small">No faces are shown and the model does not run on this page. <a href="#missing">Here is why</a>. Code and full reports: <a href="https://github.com/FarahAuliaKirana/kyc-liveness">github.com/FarahAuliaKirana/kyc-liveness</a></p>
+</header>
+<main>
+
+<section aria-labelledby="h-photo">
+  <h2 id="h-photo">Pick how the photo is taken</h2>
+  <p>The first model looked excellent on clean images. It had learned to read file compression instead of faces, so compressing the photo was enough to get attacks through.</p>
+  <div class="choices" id="conditions" role="group" aria-label="Photo condition"></div>
+  <div class="two" id="models" aria-live="polite"></div>
+  <p class="small soft" style="margin-top:16px">Each dot is 1 in 100 attacks, for the attack type that works best in that condition (APCER, worst type). Thresholds were fixed on validation data. 150 test subjects.</p>
+</section>
+
+<section aria-labelledby="h-decide">
+  <h2 id="h-decide">Now set the decision yourself</h2>
+  <p>The fixed model gives every selfie an attack score from 0 to 1. Below the first threshold it is accepted, above the second it is rejected, and in between the person is asked to try again. Every setting trades fraud against annoyed customers.</p>
+  <div class="choices" id="presets" role="group" aria-label="Policy presets"></div>
+  <div class="panel">
+    <div class="sliders">
+      <label for="ta">Accept below <b id="ta-v"></b><input type="range" id="ta"></label>
+      <label for="tr">Reject from <b id="tr-v"></b><input type="range" id="tr"></label>
+    </div>
+    <div class="outcomes">
+      <div><h3>Real people</h3><div class="bar" id="bar-g"></div><div class="trio" id="trio-g"></div></div>
+      <div><h3>Attacks</h3><div class="bar" id="bar-a"></div><div class="trio" id="trio-a"></div></div>
+    </div>
+    <div class="cost">
+      <div><div class="soft small">Expected cost of 1,000 sign-ups</div><div class="big" id="cost" aria-live="polite"></div></div>
+      <div class="assume">
+        <label>Attacks per 100 sign-ups<input id="prev" type="number" min="0" max="100" step="0.1"></label>
+        <label>Loss per accepted attack (Rp)<input id="fraud" type="number" min="0" step="500000"></label>
+        <label>Loss per rejected customer (Rp)<input id="fr" type="number" min="0" step="10000"></label>
+      </div>
+    </div>
+    <div class="plot" id="plot"></div>
+    <details><summary>Attacks accepted, by attack type</summary><div class="scroll"><table id="groups"></table></div></details>
+  </div>
+  <p class="small soft" style="margin-top:16px">Money values are my assumptions, not any company's figures. The presets were chosen on validation data. Moving the sliders tunes on the test set, which is fine for exploring but would not be a fair result.</p>
+</section>
+
+<section aria-labelledby="h-new">
+  <h2 id="h-new">What still gets through: attacks it has never seen</h2>
+  <p>I retrained the model four times, each time hiding one kind of attack. The hidden kind gets through far more often than the known ones. This is the main weakness, and it is not solved.</p>
+  <div class="panel">
+    <div class="key" style="margin-bottom:16px"><span style="--c:var(--attack)">Never seen in training</span><span style="--c:var(--mid)">Known attack types</span></div>
+    <div class="rows" id="unseen"></div>
+    <details><summary>Show the numbers</summary><div class="scroll"><table id="unseen-t"></table></div></details>
+  </div>
+</section>
+
+<section aria-labelledby="missing">
+  <h2 id="missing">What this page leaves out</h2>
+  <p>The model was trained on <a href="https://github.com/Davidzhangyuanhan/CelebA-Spoof">CelebA-Spoof</a>, which allows non-commercial research only and does not allow its data to be passed on. So there are no images, no trained weights and no per-image scores here, only error rates.</p>
+  <p>The live images in that dataset are web photos of celebrities, not phone selfies. A real product would need new data, new training and a new evaluation. Skin tone, age and gender could not be checked because the dataset has no such labels.</p>
+</section>
+</main>
+<footer class="small soft">Farah Aulia Kirana. Student portfolio project, 2026. The numbers are generated from the test runs by <code>scripts/build_demo.py</code>.</footer>
+
+<script src="data.js"></script>
+<script>
+"use strict";
+const D = window.DEMO, $ = id => document.getElementById(id);
+const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const press = (box, on) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === on)));
+
+/* 1. Photo conditions */
+const CONDITIONS = [["clean", "Clean photo"], ["jpeg_q90_all", "Light compression"], ["jpeg_q70_all", "Medium compression"],
+  ["jpeg_q50_all", "Heavy compression"], ["cheap_phone", "Cheap phone"], ["downscale_0.5", "Half resolution"],
+  ["low_light", "Low light"], ["blur_r1.5", "Blurry"]];
+const MODELS = [["baseline", "First model"], ["debiased", "After the fix"]];
+for (const [key, name] of MODELS) {
+  $("models").append(el("div", {className: "panel"}, el("h3", {textContent: name}),
+    el("div", {className: "big", id: key + "-n"}), el("div", {className: "soft small", textContent: "of attacks accepted, worst attack type"}),
+    el("div", {className: "dots", id: key + "-d", ariaHidden: "true"}, ...Array.from({length: 100}, () => el("i"))),
+    el("div", {className: "small", id: key + "-g"})));
+}
+function showCondition(key, button) {
+  press($("conditions"), button);
+  for (const [m] of MODELS) {
+    const r = D.robustness[m][key], n = Math.round(100 * r.apcer_max);
+    $(m + "-n").textContent = pct(r.apcer_max);
+    [...$(m + "-d").children].forEach((dot, i) => dot.className = i < n ? "in" : "");
+    $(m + "-g").textContent = pct(r.bpcer) + " of real people wrongly rejected";
+  }
+}
+for (const [key, name] of CONDITIONS) {
+  const b = el("button", {type: "button", textContent: name});
+  b.onclick = () => showCondition(key, b);
+  $("conditions").append(b);
+}
+
+/* 2. Decision */
+const G = D.grid, C = D.curves, last = G.length - 1, A = D.assumptions;
+const score = t => t < .001 ? t.toFixed(4) : t > .999 ? t.toFixed(4) : t.toFixed(3);
+const at = t => G.indexOf(t);
+let [ia, ir] = D.policies.cost_3way.map(at);
+$("prev").value = 100 * A.attack_prevalence; $("fraud").value = A.fraud_loss; $("fr").value = A.false_reject;
+for (const id of ["ta", "tr"]) Object.assign($(id), {min: 0, max: last, step: 1});
+
+function rates() {
+  const g = C.genuine, a = C.attack;
+  return {g: [g[ia], g[ir] - g[ia], 1 - g[ir]], a: [1 - a[ir], a[ir] - a[ia], a[ia]]};
+}
+/* Same formula as src/kyc_liveness/decision/cost_model.py */
+function cost(r) {
+  const num = (id, max) => Math.min(max, Math.max(0, +$(id).value || 0));
+  const p = num("prev", 100) / 100, fraud = num("fraud", 1e12), reject = num("fr", 1e12);
+  const attack = r.a[2] * fraud + r.a[1] * (A.retry_attack_review + (1 - A.retry_catch_rate) * fraud);
+  const genuine = r.g[2] * reject + r.g[1] * A.retry_genuine;
+  return 1000 * (p * attack + (1 - p) * genuine);
+}
+function outcome(side, values, names, colour) {
+  const fills = ["var(--quiet)", "var(--mid)", colour];
+  $("bar-" + side).replaceChildren(...values.map((v, i) => { const s = el("i"); s.style.cssText = `flex:${Math.max(v, 0)} 0 0;background:${fills[i]}`; if (v < 1e-6) s.hidden = true; return s; }).filter(s => !s.hidden));
+  $("trio-" + side).replaceChildren(...values.map((v, i) => { const d = el("div", {className: i === 2 ? "bad" : ""}, el("b", {textContent: pct(v, 2)}), names[i]); d.style.setProperty("--c", colour); return d; }));
+}
+function update(preset) {
+  $("ta").value = ia; $("tr").value = ir;
+  $("ta-v").textContent = $("ta").ariaValueText = score(G[ia]);
+  $("tr-v").textContent = $("tr").ariaValueText = score(G[ir]);
+  const r = rates();
+  outcome("g", r.g, ["accepted", "asked to retry", "wrongly rejected"], "var(--genuine)");
+  outcome("a", r.a, ["rejected", "sent to a stronger check", "wrongly accepted"], "var(--attack)");
+  $("cost").textContent = "Rp " + Math.round(cost(r) / 1000).toLocaleString("en-US") + ",000";
+  $("groups").replaceChildren(row("th", ["Attack type", "Accepted", "Stronger check", "Rejected"]),
+    ...Object.entries(C.groups).map(([g, v]) => row("td", [NAMES[g], pct(v[ia], 2), pct(v[ir] - v[ia], 2), pct(1 - v[ir], 2)])));
+  press($("presets"), preset);
+  markers();
+}
+const row = (tag, cells) => el("tr", {}, ...cells.map(c => el(tag, {textContent: c})));
+const NAMES = {print: "Printed photo", replay: "Photo on a screen", paper_cut: "Paper cut-out mask", "3d_mask": "3D mask"};
+$("ta").oninput = e => { ia = +e.target.value; ir = Math.max(ia, ir); update(); };
+$("tr").oninput = e => { ir = +e.target.value; ia = Math.min(ia, ir); update(); };
+for (const id of ["prev", "fraud", "fr"]) $(id).oninput = () => update($("presets").querySelector("[aria-pressed=true]"));
+for (const [key, name] of [["cost_3way", "Cheapest, with retry"], ["cost_binary", "Cheapest, yes or no"], ["iso_apcer1", "At most 1% of attacks"]]) {
+  const b = el("button", {type: "button", textContent: name, id: "p-" + key});
+  b.onclick = () => { [ia, ir] = D.policies[key].map(at); update(b); };
+  $("presets").append(b);
+}
+
+/* Error rates over the threshold. Drawn at the real width so text keeps its size. */
+let markers = () => {};
+function draw() {
+  const box = $("plot"), W = Math.max(280, box.clientWidth), H = 250, L = 40, R = 12, T = 34, B = 40, top = .1;
+  const z = t => Math.log(t / (1 - t)), z0 = z(G[0]), z1 = z(G[last]);
+  const X = t => L + (z(t) - z0) / (z1 - z0) * (W - L - R), Y = v => T + (1 - Math.min(v, top) / top) * (H - T - B);
+  const line = f => { let d = ""; G.forEach((t, i) => { const v = f(i); if (v <= top) d += (d ? "L" : "M") + X(t).toFixed(1) + " " + Y(v).toFixed(1); }); return d; };
+  const rej = i => 1 - C.genuine[i], acc = i => C.attack[i];
+  const ticks = W < 480 ? [.001, .1, .9, .999] : [.0005, .01, .1, .5, .9, .99, .9995];
+  box.innerHTML = `<div class="key" style="margin-bottom:4px"><span style="--c:var(--genuine)">Real people rejected at this threshold</span><span style="--c:var(--attack)">Attacks accepted at this threshold</span></div>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="As the threshold rises, fewer real people are rejected and more attacks are accepted.">
+  ${[0, .05, .1].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${100 * v}%</text>`).join("")}
+  ${ticks.map(t => `<text x="${X(t)}" y="${H - B + 18}" text-anchor="middle">${t}</text>`).join("")}
+  <text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">Threshold on the attack score (stretched near 0 and 1)</text>
+  <g id="marks"></g>
+  <path d="${line(rej)}" fill="none" stroke="var(--genuine)" stroke-width="2" stroke-linejoin="round"/>
+  <path d="${line(acc)}" fill="none" stroke="var(--attack)" stroke-width="2" stroke-linejoin="round"/>
+  <line id="hair" y1="${T}" y2="${H - B}" stroke="var(--mid)" visibility="hidden"/></svg><div class="tip"></div>`;
+  markers = () => {
+    const near = Math.abs(X(G[ir]) - X(G[ia])) < 1, m = near ? [[ia, "accept | reject", "middle"]] : [[ia, "accept", "end"], [ir, "reject", "start"]];
+    box.querySelector("#marks").innerHTML = m.map(([i, name, a]) => { const x = X(G[i]), tx = near ? Math.min(W - 60, Math.max(L + 45, x)) : a === "end" ? Math.max(x, L + 40) : Math.min(x, W - R - 36);
+      return `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${tx}" y="${T - 8}" text-anchor="${a}">${name}</text>`; }).join("");
+  };
+  markers();
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip"), hair = box.querySelector("#hair");
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), x = e.clientX - r.left;
+    let i = 0; G.forEach((t, k) => { if (Math.abs(X(t) - x) < Math.abs(X(G[i]) - x)) i = k; });
+    hair.setAttribute("x1", X(G[i])); hair.setAttribute("x2", X(G[i])); hair.setAttribute("visibility", "visible");
+    tip.replaceChildren(`Threshold ${score(G[i])}`, el("br"), `${pct(rej(i), 2)} real people rejected`, el("br"), `${pct(acc(i), 2)} attacks accepted`);
+    tip.style.cssText = `opacity:1;left:${Math.min(W - 105, Math.max(105, X(G[i])))}px;top:${svg.offsetTop + T + 40}px`;
+  };
+  svg.onpointerleave = () => { tip.style.opacity = 0; hair.setAttribute("visibility", "hidden"); };
+}
+
+/* 3. Unseen attacks */
+const widest = Math.max(...D.unseen.map(u => u.unseen));
+for (const u of D.unseen) {
+  const bar = (v, c) => { const i = el("i"); i.style.cssText = `width:${v / widest * 82}%;background:${c}`; return el("div", {className: "t"}, i, pct(v)); };
+  $("unseen").append(el("div", {className: "row", title: `${u.subjects} test subjects, 95% interval ${pct(u.lo)} to ${pct(u.hi)}`},
+    el("div", {textContent: NAMES[u.group]}), el("div", {className: "bars"}, bar(u.unseen, "var(--attack)"), bar(u.seen, "var(--mid)"))));
+}
+$("unseen-t").append(row("th", ["Hidden attack", "Accepted when never seen", "95% interval", "Known types accepted", "Test subjects"]),
+  ...D.unseen.map(u => row("td", [NAMES[u.group], pct(u.unseen), `${pct(u.lo)} to ${pct(u.hi)}`, pct(u.seen), u.subjects])));
+
+draw();
+let width = innerWidth; addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; draw(); } });
+$("conditions").children[3].click();
+$("p-cost_3way").click();
+</script>
+</body>
+</html>
