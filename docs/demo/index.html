@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>kyc-liveness: can a selfie check be fooled?</title>
-<meta name="description" content="Interactive results of a face liveness model for eKYC: what fools it, what fixing it cost, and where to set the decision.">
+<title>kyc-liveness: a real person, or just a photo?</title>
+<meta name="description" content="How a selfie check tells a real person from a photo, a screen or a mask, shown with real test results.">
 <link rel="icon" href="data:,">
 <style>
 :root{
@@ -20,8 +20,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 main,header,footer{max-width:1040px;margin:0 auto;padding:0 24px}
-header{padding-top:56px}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.025em;margin:0 0 16px;max-width:17ch;text-wrap:balance}
+header{padding-top:28px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.025em;margin:0 0 16px;max-width:19ch;text-wrap:balance}
 h2{font-size:24px;line-height:1.25;letter-spacing:-.012em;margin:0 0 8px;text-wrap:balance}
 h3{font-size:15px;margin:0}
 p{margin:0 0 12px;max-width:66ch}
@@ -53,7 +53,7 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--ink)}
 .bar i{display:block;min-width:0}
 .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;font-size:14px;color:var(--ink2)}
 .trio b{display:block;color:var(--ink);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
-.trio .bad b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--c)}
+.trio b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--c)}
 .cost{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:end;border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
 .cost .big{font-size:36px}
 .assume{display:flex;flex-wrap:wrap;gap:16px;flex:1 1 420px}
@@ -75,9 +75,32 @@ summary{cursor:pointer;font-size:14px;padding:6px 0;margin-top:14px}
 .row .t i{display:block;height:16px;border-radius:0 4px 4px 0;min-width:2px}
 .row .bars{display:grid;gap:3px;border-left:1px solid var(--mid)}
 footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid var(--line)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:40px}
+.lang{display:flex;gap:4px}
+.lang button{font-size:14px;min-height:36px;padding:4px 12px}
+.who{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:20px}
+.who button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:16px 8px 14px;line-height:1.3}
+.who svg{width:84px;fill:currentColor;overflow:hidden}
+.who .o{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.who .h{fill:var(--surface)} .who [aria-pressed=true] .h{fill:var(--press)}
+.verdict{font-size:22px;line-height:1.3;letter-spacing:-.01em;font-weight:600;margin:0 0 14px;text-wrap:balance}
+.bar.tall{height:32px}
+.steps{list-style:none;counter-reset:s;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;font-size:14px}
+.steps li{counter-increment:s;border-top:2px solid var(--mid);padding-top:10px}
+.steps b{display:block;font-size:15px} .steps b::before{content:counter(s) ". "}
+.steps span{color:var(--ink2)}
+.note{font-size:14px;color:var(--ink2);margin-top:20px;max-width:80ch} .note b{color:var(--ink)}
+.ask{font-weight:600;margin:20px 0 -8px}
+#assumed{flex:1 1 340px;margin:0}
+#tune .sliders{margin-top:14px} #tune .assume{margin-top:16px}
+.facts{margin-bottom:20px;padding-top:8px;padding-bottom:8px}
+.facts div{display:grid;grid-template-columns:200px 1fr;gap:2px 20px;padding:12px 0} .facts div+div{border-top:1px solid var(--line)}
+.facts dt{font-weight:600} .facts dd{margin:0}
+.links{padding-left:20px;margin:0} .links li{margin:6px 0}
 @media (max-width:720px){
+  .who{grid-template-columns:repeat(2,1fr)} .steps{grid-template-columns:1fr 1fr} .facts div{grid-template-columns:1fr} .top{margin-bottom:28px}
   .two,.sliders{grid-template-columns:1fr}
-  .two{gap:0} header{padding-top:36px} section{margin-top:48px}
+  .two{gap:0} header{padding-top:20px} section{margin-top:48px}
   main,header,footer{padding-left:16px;padding-right:16px} .panel{padding:18px}
   .row{grid-template-columns:1fr} .trio{gap:8px}
 }
@@ -86,197 +109,340 @@ footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid
 </head>
 <body>
 <header>
-  <h1>Can a selfie check be fooled by a photo of a face?</h1>
-  <p class="lead">When you open an account with a selfie, a liveness model decides whether a real person is in front of the camera, or a printout, a screen or a mask. I trained a small one in PyTorch, found out it was cheating, and fixed it. These are its real test results, and you can change the conditions yourself.</p>
-  <p class="soft small">No faces are shown and the model does not run on this page. <a href="#missing">Here is why</a>. Code and full reports: <a href="https://github.com/FarahAuliaKirana/kyc-liveness">github.com/FarahAuliaKirana/kyc-liveness</a></p>
+  <div class="top"><span class="soft small">kyc-liveness</span>
+    <div class="lang" role="group" aria-label="Language / Bahasa"><button type="button" data-lang="en">English</button><button type="button" data-lang="id">Indonesia</button></div></div>
+  <h1 data-t="h1">Is that a real person, or just a photo of one?</h1>
+  <p class="lead" data-t="lead">Banks and e-wallets often ask for a selfie when you open an account. A fraudster can hold up someone else's photo instead and open the account in that person's name. This system looks at the selfie and decides whether a real person is there.</p>
+  <p data-t="lead2">I built and tested it as a student project. Everything below uses its real test results.</p>
+  <p class="small"><a href="#tech" data-t="jump">Recruiter or engineer? Go to the technical summary</a></p>
 </header>
 <main>
 
+<section aria-labelledby="h-try">
+  <h2 id="h-try" data-t="try-h">Try it: who is in front of the camera?</h2>
+  <p data-t="try-p">Pick one. The first is a real customer. The other four are tricks a fraudster might use, and the model has practised on examples of each.</p>
+  <div class="who" id="who" role="group" aria-labelledby="h-try"></div>
+  <div class="panel" aria-live="polite">
+    <h3 class="verdict" id="verdict"></h3>
+    <div class="bar tall" id="who-bar"></div>
+    <div class="trio" id="who-trio"></div>
+  </div>
+  <p class="small" style="margin-top:16px" data-t="who-n">These counts are for the AI model alone, on photos that are already usable. The whole system checks the photo first, so more people are asked to take a new one: in a test of 600 photos, about 89 in 100 real people were accepted on the first try.</p>
+  <ol class="steps">
+    <li><b data-t="s1">Find the face</b><span data-t="s1d">No face, or more than one? Ask for a new photo.</span></li>
+    <li><b data-t="s2">Check the photo</b><span data-t="s2d">Too dark or too blurry? Ask for a new photo.</span></li>
+    <li><b data-t="s3">Look for signs of a fake</b><span data-t="s3d">The AI model gives a score from 0 (looks real) to 1 (looks fake).</span></li>
+    <li><b data-t="s4">Decide</b><span data-t="s4d">Accept, reject, or send to a stricter second check when it is not sure.</span></li>
+  </ol>
+  <div class="note"><b data-t="tn">Technical note</b> <span data-t="try-n">These are the results of steps 3 and 4 on 18,250 test images of 300 people the model never trained on. Through the whole API, on 600 test images, 89.0% of real people were accepted and 84.3% of attacks rejected. The rest were asked to retry, and no attack was accepted.</span></div>
+</section>
+
 <section aria-labelledby="h-photo">
-  <h2 id="h-photo">Pick how the photo is taken</h2>
-  <p>The first model looked excellent on clean images. It had learned to read file compression instead of faces, so compressing the photo was enough to get attacks through.</p>
-  <div class="choices" id="conditions" role="group" aria-label="Photo condition"></div>
+  <h2 id="h-photo" data-t="ph-h">My first model was cheating</h2>
+  <p data-t="ph-p">It scored almost perfectly, but for the wrong reason. In the training photos, real people and fakes had been saved with different image quality, and the model judged that instead of the face. Lower the photo quality and most fakes got in. I retrained it on photos of mixed quality, so it had to look for real signs of a fake.</p>
+  <p class="ask" data-t="ph-q">Choose a photo quality and compare:</p>
+  <div class="choices" id="conditions" role="group" aria-labelledby="h-photo"></div>
   <div class="two" id="models" aria-live="polite"></div>
-  <p class="small soft" style="margin-top:16px">Each dot is 1 in 100 attacks, for the attack type that works best in that condition (APCER, worst type). Thresholds were fixed on validation data. 150 test subjects.</p>
+  <p class="small soft" style="margin-top:16px" data-t="ph-d">Each dot is one attempt out of 100 with the hardest kind of fake for that model. Orange means it was wrongly accepted.</p>
+  <div class="note"><b data-t="tn">Technical note</b> <span data-t="ph-n">Shortcut learning through JPEG compression. A classifier that sees only file metadata separates the classes with ROC AUC 1.000. The fix is random down-scaling and JPEG quality 30 to 90 on both classes. It cost clean accuracy: EER went from 0.30% to 0.77%. Dots show APCER for the worst attack type, threshold frozen on validation, 150 test subjects.</span></div>
 </section>
 
 <section aria-labelledby="h-decide">
-  <h2 id="h-decide">Now set the decision yourself</h2>
-  <p>The fixed model gives every selfie an attack score from 0 to 1. Below the first threshold it is accepted, above the second it is rejected, and in between the person is asked to try again. Every setting trades fraud against annoyed customers.</p>
-  <div class="choices" id="presets" role="group" aria-label="Policy presets"></div>
+  <h2 id="h-decide" data-t="de-h">How strict should it be?</h2>
+  <p data-t="de-p">Too loose, and fraudsters get in. Too strict, and real customers are turned away. The best choice depends on how much money each mistake loses, so I estimated both.</p>
+  <div class="choices" id="presets" role="group" aria-labelledby="h-decide"></div>
   <div class="panel">
-    <div class="sliders">
-      <label for="ta">Accept below <b id="ta-v"></b><input type="range" id="ta"></label>
-      <label for="tr">Reject from <b id="tr-v"></b><input type="range" id="tr"></label>
-    </div>
     <div class="outcomes">
-      <div><h3>Real people</h3><div class="bar" id="bar-g"></div><div class="trio" id="trio-g"></div></div>
-      <div><h3>Attacks</h3><div class="bar" id="bar-a"></div><div class="trio" id="trio-a"></div></div>
+      <div><h3 data-t="real">Real people</h3><div class="bar" id="bar-g"></div><div class="trio" id="trio-g"></div></div>
+      <div><h3 data-t="fakes">Fakes</h3><div class="bar" id="bar-a"></div><div class="trio" id="trio-a"></div></div>
     </div>
-    <div class="cost">
-      <div><div class="soft small">Expected cost of 1,000 sign-ups</div><div class="big" id="cost" aria-live="polite"></div></div>
-      <div class="assume">
-        <label>Attacks per 100 sign-ups<input id="prev" type="number" min="0" max="100" step="0.1"></label>
-        <label>Loss per accepted attack (Rp)<input id="fraud" type="number" min="0" step="500000"></label>
-        <label>Loss per rejected customer (Rp)<input id="fr" type="number" min="0" step="10000"></label>
+    <div class="cost"><div><div class="soft small" data-t="cost">Estimated loss for every 1,000 sign-ups</div><div class="big" id="cost" aria-live="polite"></div></div>
+      <p class="small soft" id="assumed"></p></div>
+    <details id="tune"><summary data-t="tune">Set the limits and losses yourself</summary>
+      <div class="sliders">
+        <label for="ta"><span data-t="ta">Accept if the score is below</span> <b id="ta-v"></b><input type="range" id="ta"></label>
+        <label for="tr"><span data-t="tr">Reject if the score is at least</span> <b id="tr-v"></b><input type="range" id="tr"></label>
       </div>
-    </div>
-    <div class="plot" id="plot"></div>
-    <details><summary>Attacks accepted, by attack type</summary><div class="scroll"><table id="groups"></table></div></details>
+      <div class="assume">
+        <label><span data-t="a1">Fakes per 100 sign-ups</span><input id="prev" type="number" min="0" max="100" step="0.1"></label>
+        <label><span data-t="a2">Loss per fake let in (Rp)</span><input id="fraud" type="number" min="0" step="500000"></label>
+        <label><span data-t="a3">Loss per customer turned away (Rp)</span><input id="fr" type="number" min="0" step="10000"></label>
+      </div>
+      <div class="plot" id="plot"></div>
+      <div class="scroll"><table id="groups"></table></div>
+    </details>
   </div>
-  <p class="small soft" style="margin-top:16px">Money values are my assumptions, not any company's figures. The presets were chosen on validation data. Moving the sliders tunes on the test set, which is fine for exploring but would not be a fair result.</p>
+  <div class="note"><b data-t="tn">Technical note</b> <span data-t="de-n">The three options were chosen on validation data and applied to the test set. Expected cost uses error rates weighted by an assumed 1% attack rate, because the test set is 66% attacks and real traffic is not. The prices are my assumptions, not any company's figures. Moving the sliders tunes on test data, which is fine for exploring but is not a fair result.</span></div>
 </section>
 
 <section aria-labelledby="h-new">
-  <h2 id="h-new">What still gets through: attacks it has never seen</h2>
-  <p>I retrained the model four times, each time hiding one kind of attack. The hidden kind gets through far more often than the known ones. This is the main weakness, and it is not solved.</p>
+  <h2 id="h-new" data-t="ne-h">Where it still fails</h2>
+  <p data-t="ne-p">Fraudsters invent new tricks. To test that, I hid one kind of fake during training, then checked whether the model could catch it. It let in many more of those than of the kinds it knew. I have not solved this yet.</p>
   <div class="panel">
-    <div class="key" style="margin-bottom:16px"><span style="--c:var(--attack)">Never seen in training</span><span style="--c:var(--mid)">Known attack types</span></div>
+    <div class="key" style="margin-bottom:16px"><span style="--c:var(--attack)" data-t="ne-k1">A kind it had never seen</span><span style="--c:var(--mid)" data-t="ne-k2">Kinds it already knew</span></div>
     <div class="rows" id="unseen"></div>
-    <details><summary>Show the numbers</summary><div class="scroll"><table id="unseen-t"></table></div></details>
+    <details><summary data-t="ne-s">Show the numbers</summary><div class="scroll"><table id="unseen-t"></table></div></details>
   </div>
+  <div class="note"><b data-t="tn">Technical note</b> <span data-t="ne-n">Leave-one-attack-out: the held-out group is removed from training, early stopping and threshold selection. Bars show the share of attacks accepted. 95% intervals come from a bootstrap over people, not images. The 3D mask result rests on only 33 people.</span></div>
+</section>
+
+<section aria-labelledby="tech">
+  <h2 id="tech" data-t="te-h">Technical summary</h2>
+  <p data-t="te-p">By Farah Aulia Kirana. Passive face liveness (presentation attack detection) for eKYC in Python, from data preparation to a tested API.</p>
+  <dl class="facts panel">
+    <div><dt data-t="f8">Main finding</dt><dd data-t="f8d">The first model relied on JPEG compression. Under heavy compression, attacks accepted fell from 69.2% to 4.4% after retraining (worst attack type)</dd></div>
+    <div><dt data-t="f9">Main weakness</dt><dd data-t="f9d">Attack types left out of training are accepted 3.4% to 15.5% of the time</dd></div>
+    <div><dt data-t="f1">Model</dt><dd data-t="f1d">MobileNetV3-Small, 1.5 M parameters, hand-written PyTorch training loop</dd></div>
+    <div><dt data-t="f2">Data</dt><dd data-t="f2d">121,699 CelebA-Spoof images of 2,000 people. Its 10 attack types are shown here in 4 groups. No person is in more than one split</dd></div>
+    <div><dt data-t="f3">Test result</dt><dd data-t="f3d">EER 0.77% (95% CI 0.59 to 0.98%), ISO/IEC 30107-3 metrics with confidence intervals by person</dd></div>
+    <div><dt data-t="f4">Speed and size</dt><dd data-t="f4d">3.5 ms per face on one CPU thread with ONNX Runtime, 6.1 MB. INT8 brings it to 2.1 MB, but is slower at 8.6 ms</dd></div>
+    <div><dt data-t="f5">Quantization finding</dt><dd data-t="f5d">Quantizing every layer broke the model (validation AUC 0.61). Keeping the first four blocks in FP32 fixed it</dd></div>
+    <div><dt data-t="f6">Serving</dt><dd data-t="f6d">FastAPI and Docker without PyTorch in the image, face detector, photo quality check, reason codes for every retry</dd></div>
+    <div><dt data-t="f7">Engineering</dt><dd data-t="f7d">Unit tests, lint and Docker build run in CI. Experiments are set by config files and seeded</dd></div>
+  </dl>
+  <ul class="links">
+    <li><a href="https://github.com/FarahAuliaKirana/kyc-liveness" data-t="l1">Code and README on GitHub</a></li>
+    <li><a href="https://github.com/FarahAuliaKirana/kyc-liveness/blob/main/reports/shortcut_and_robustness.md" data-t="l2">Report: how the shortcut was found and fixed</a></li>
+    <li><a href="https://github.com/FarahAuliaKirana/kyc-liveness/blob/main/reports/weaknesses.md" data-t="l3">Report: known weaknesses</a></li>
+    <li><a href="https://github.com/FarahAuliaKirana/kyc-liveness/blob/main/docs/model_card.md" data-t="l4">Model card</a></li>
+  </ul>
 </section>
 
 <section aria-labelledby="missing">
-  <h2 id="missing">What this page leaves out</h2>
-  <p>The model was trained on <a href="https://github.com/Davidzhangyuanhan/CelebA-Spoof">CelebA-Spoof</a>, which allows non-commercial research only and does not allow its data to be passed on. So there are no images, no trained weights and no per-image scores here, only error rates.</p>
-  <p>The live images in that dataset are web photos of celebrities, not phone selfies. A real product would need new data, new training and a new evaluation. Skin tone, age and gender could not be checked because the dataset has no such labels.</p>
+  <h2 id="missing" data-t="mi-h">Why you cannot test your own selfie here</h2>
+  <p data-t="mi-p">The training photos come from <a href="https://github.com/Davidzhangyuanhan/CelebA-Spoof">CelebA-Spoof</a>, a dataset for non-commercial research that may not be passed on. So this page shows results only: no faces, and not the model itself.</p>
+  <p data-t="mi-p2">It is also not ready for real customers. The real faces in that dataset are celebrity photos from the web, not phone selfies, and it has no labels to check whether the model is equally fair across skin tone, age and gender.</p>
 </section>
 </main>
-<footer class="small soft">Farah Aulia Kirana. Student portfolio project, 2026. The numbers are generated from the test runs by <code>scripts/build_demo.py</code>.</footer>
+<footer class="small soft"><span data-t="foot">Farah Aulia Kirana. Student portfolio project, 2026.</span> <a href="https://github.com/FarahAuliaKirana">github.com/FarahAuliaKirana</a></footer>
 
 <script src="data.js"></script>
 <script>
 "use strict";
 const D = window.DEMO, $ = id => document.getElementById(id);
-const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const press = (box, on) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === on)));
 
-/* 1. Photo conditions */
-const CONDITIONS = [["clean", "Clean photo"], ["jpeg_q90_all", "Light compression"], ["jpeg_q70_all", "Medium compression"],
-  ["jpeg_q50_all", "Heavy compression"], ["cheap_phone", "Cheap phone"], ["downscale_0.5", "Half resolution"],
-  ["low_light", "Low light"], ["blur_r1.5", "Blurry"]];
-const MODELS = [["baseline", "First model"], ["debiased", "After the fix"]];
-for (const [key, name] of MODELS) {
-  $("models").append(el("div", {className: "panel"}, el("h3", {textContent: name}),
-    el("div", {className: "big", id: key + "-n"}), el("div", {className: "soft small", textContent: "of attacks accepted, worst attack type"}),
-    el("div", {className: "dots", id: key + "-d", ariaHidden: "true"}, ...Array.from({length: 100}, () => el("i"))),
-    el("div", {className: "small", id: key + "-g"})));
+/* Language. English lives in the HTML; Indonesian replaces it. */
+const ID = {
+  h1: "Ini orang asli, atau cuma fotonya?",
+  lead: "Bank dan dompet digital sering meminta selfie saat kita membuka akun. Penipu bisa menyodorkan foto orang lain, lalu membuka akun atas nama orang itu. Sistem ini memeriksa selfie dan memutuskan apakah benar ada orang asli di depan kamera.",
+  lead2: "Saya membuat dan mengujinya sebagai proyek mahasiswa. Semua angka di bawah berasal dari hasil uji yang sebenarnya.",
+  jump: "Recruiter atau engineer? Langsung ke ringkasan teknis",
+  "try-h": "Coba: siapa yang ada di depan kamera?",
+  "try-p": "Pilih salah satu. Yang pertama pelanggan asli. Empat lainnya trik yang bisa dipakai penipu, dan model sudah berlatih dengan contoh masing-masing.",
+  "who-n": "Hitungan ini untuk model AI saja, pada foto yang sudah layak pakai. Sistem utuhnya memeriksa foto lebih dulu, jadi lebih banyak orang diminta memotret ulang: dalam uji 600 foto, sekitar 89 dari 100 orang asli diterima di percobaan pertama.",
+  s1: "Cari wajah", s1d: "Tidak ada wajah, atau lebih dari satu? Minta foto baru.",
+  s2: "Periksa fotonya", s2d: "Terlalu gelap atau buram? Minta foto baru.",
+  s3: "Cari tanda palsu", s3d: "Model AI memberi skor dari 0 (tampak asli) sampai 1 (tampak palsu).",
+  s4: "Putuskan", s4d: "Terima, tolak, atau kirim ke pemeriksaan kedua yang lebih ketat kalau belum yakin.",
+  tn: "Catatan teknis",
+  "try-n": "Ini hasil langkah 3 dan 4 pada 18.250 gambar uji dari 300 orang yang tidak pernah dipakai saat training. Lewat API secara utuh, pada 600 gambar uji, 89,0% orang asli diterima dan 84,3% serangan ditolak. Sisanya diminta mengulang, dan tidak ada serangan yang diterima.",
+  "ph-h": "Model pertama saya ternyata curang",
+  "ph-p": "Nilainya hampir sempurna, tetapi alasannya salah. Di foto latihannya, foto orang asli dan foto palsu tersimpan dengan kualitas gambar berbeda, dan model menilai kualitas itu, bukan wajahnya. Begitu kualitas foto diturunkan, sebagian besar yang palsu diterima. Saya melatihnya ulang dengan foto berkualitas campuran, supaya ia harus mencari tanda palsu yang sebenarnya.",
+  "ph-q": "Pilih kualitas foto, lalu bandingkan:",
+  "ph-d": "Satu titik mewakili satu dari 100 percobaan dengan jenis palsu yang paling sulit bagi model itu. Oranye berarti salah diterima.",
+  "ph-n": "Shortcut learning lewat kompresi JPEG. Classifier yang hanya melihat metadata file bisa memisahkan kedua kelas dengan ROC AUC 1,000. Perbaikannya: down-scaling acak dan JPEG kualitas 30 sampai 90 pada kedua kelas. Akurasi di gambar bersih turun: EER naik dari 0,30% ke 0,77%. Titik menunjukkan APCER untuk jenis serangan terburuk, threshold dikunci di data validasi, 150 subjek uji.",
+  "de-h": "Seberapa ketat seharusnya?",
+  "de-p": "Terlalu longgar, penipu masuk. Terlalu ketat, pelanggan asli ditolak. Pilihan terbaik tergantung berapa kerugian dari tiap kesalahan, jadi saya memperkirakan keduanya.",
+  real: "Orang asli", fakes: "Yang palsu",
+  cost: "Perkiraan kerugian per 1.000 pendaftaran",
+  tune: "Atur sendiri batas dan kerugiannya", ta: "Terima kalau skornya di bawah", tr: "Tolak kalau skornya minimal",
+  a1: "Yang palsu per 100 pendaftaran", a2: "Rugi per palsu yang diterima (Rp)", a3: "Rugi per pelanggan yang ditolak (Rp)",
+  "de-n": "Ketiga pilihan ditentukan di data validasi, lalu diterapkan ke data uji. Perkiraan biaya memakai tingkat kesalahan dengan asumsi 1% pendaftaran adalah serangan, karena 66% data uji adalah serangan sedangkan di dunia nyata tidak begitu. Harganya asumsi saya, bukan angka perusahaan mana pun. Menggeser slider berarti menyetel di data uji: boleh untuk eksplorasi, tetapi bukan hasil yang adil.",
+  "ne-h": "Yang masih gagal",
+  "ne-p": "Penipu selalu punya trik baru. Untuk mengujinya, saya menyembunyikan satu jenis pemalsuan saat training, lalu melihat apakah model bisa mengenalinya. Ternyata jenis itu jauh lebih sering salah diterima daripada jenis yang sudah dikenal. Masalah ini belum saya selesaikan.",
+  "ne-k1": "Jenis yang belum pernah dilihat", "ne-k2": "Jenis yang sudah dikenal", "ne-s": "Lihat angkanya",
+  "ne-n": "Leave-one-attack-out: kelompok yang disembunyikan dikeluarkan dari training, early stopping, dan pemilihan threshold. Batang menunjukkan persentase serangan yang diterima. Interval 95% dihitung dengan bootstrap per orang, bukan per gambar. Hasil topeng 3D hanya berasal dari 33 orang.",
+  "te-h": "Ringkasan teknis",
+  "te-p": "Oleh Farah Aulia Kirana. Passive face liveness (presentation attack detection) untuk eKYC dengan Python, dari penyiapan data sampai API yang teruji.",
+  f8: "Temuan utama", f8d: "Model pertama bergantung pada kompresi JPEG. Pada kompresi berat, serangan yang diterima turun dari 69,2% ke 4,4% setelah dilatih ulang (jenis serangan terburuk)",
+  f9: "Kelemahan utama", f9d: "Jenis serangan yang tidak ikut dilatih masih diterima 3,4% sampai 15,5%",
+  f1: "Model", f1d: "MobileNetV3-Small, 1,5 juta parameter, training loop PyTorch ditulis sendiri",
+  f2: "Data", f2d: "121.699 gambar CelebA-Spoof dari 2.000 orang. 10 jenis serangannya ditampilkan di sini dalam 4 kelompok. Tidak ada orang yang muncul di lebih dari satu split",
+  f3: "Hasil uji", f3d: "EER 0,77% (95% CI 0,59 sampai 0,98%), metrik ISO/IEC 30107-3 dengan interval kepercayaan per orang",
+  f4: "Kecepatan dan ukuran", f4d: "3,5 ms per wajah di satu thread CPU dengan ONNX Runtime, 6,1 MB. INT8 memperkecilnya ke 2,1 MB, tetapi lebih lambat: 8,6 ms",
+  f5: "Temuan kuantisasi", f5d: "Kuantisasi semua layer merusak model (AUC validasi 0,61). Empat blok pertama dibiarkan FP32, dan masalahnya selesai",
+  f6: "Serving", f6d: "FastAPI dan Docker tanpa PyTorch di image, detektor wajah, pemeriksaan kualitas foto, kode alasan untuk setiap permintaan ulang",
+  f7: "Engineering", f7d: "Unit test, lint, dan build Docker berjalan di CI. Eksperimen diatur lewat file config dan memakai seed",
+  l1: "Kode dan README di GitHub", l2: "Laporan: cara menemukan dan memperbaiki kecurangan model", l3: "Laporan: kelemahan yang diketahui", l4: "Model card",
+  "mi-h": "Kenapa tidak bisa mencoba selfie sendiri di sini",
+  "mi-p": 'Foto latihannya berasal dari <a href="https://github.com/Davidzhangyuanhan/CelebA-Spoof">CelebA-Spoof</a>, dataset untuk riset nonkomersial yang tidak boleh disebarkan. Jadi halaman ini hanya menampilkan hasil: tanpa foto wajah dan tanpa modelnya.',
+  "mi-p2": "Sistem ini juga belum siap untuk pelanggan sungguhan. Wajah asli di dataset itu foto selebritas dari web, bukan selfie HP, dan tidak ada label untuk memeriksa apakah model sama adilnya untuk semua warna kulit, usia, dan gender.",
+  foot: "Farah Aulia Kirana. Proyek portofolio mahasiswa, 2026."
+};
+const nodes = [...document.querySelectorAll("[data-t]")], EN = new Map(nodes.map(n => [n, n.innerHTML]));
+let lang = "en";
+const L = (en, id) => lang === "id" ? id : en;
+const num = (x, d) => { const s = x.toFixed(d); return lang === "id" ? s.replace(".", ",") : s; };
+const pct = (x, d = 1) => num(100 * x, d) + "%";
+const whole = n => Math.round(n).toLocaleString(L("en-US", "id-ID"));
+const row = (tag, cells) => el("tr", {}, ...cells.map(c => el(tag, {textContent: c})));
+
+const G = D.grid, C = D.curves, last = G.length - 1, A = D.assumptions, at = t => G.indexOf(t);
+const TYPES = {
+  genuine: ["A real person", "Orang asli"], print: ["A printed photo", "Foto cetak"], replay: ["A photo on a screen", "Foto di layar"],
+  paper_cut: ["A paper cut-out mask", "Topeng dari kertas"], "3d_mask": ["A 3D mask", "Topeng 3D"]};
+const name = k => L(...TYPES[k]);
+
+/* 1. Who is at the camera. Drawings, not dataset images. */
+const HEAD = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cx="0" cy="-9" r="9"/><path d="M-17 19c0-10 7-16 17-16s17 6 17 16z"/></g>`;
+const DRAW = {
+  genuine: HEAD(40, 35, 1.25),
+  print: `<rect class="o" x="20" y="6" width="40" height="50" rx="1"/><path class="o" d="M50 6v10h10"/>` + HEAD(40, 37, .8),
+  replay: `<rect class="o" x="23" y="4" width="34" height="54" rx="5"/><path class="o" d="M36 53h8"/>` + HEAD(40, 34, .72),
+  paper_cut: `<path class="o" stroke-dasharray="4 3" d="M40 6c13 0 19 9 19 22S51 56 40 56 21 41 21 28 27 6 40 6z"/><circle cx="32" cy="27" r="3"/><circle cx="48" cy="27" r="3"/><path class="o" d="M34 43h12"/>`,
+  "3d_mask": `<path d="M40 6c13 0 19 9 19 22S51 56 40 56 21 41 21 28 27 6 40 6z"/><g class="h"><ellipse cx="32" cy="27" rx="4.5" ry="3"/><ellipse cx="48" cy="27" rx="4.5" ry="3"/><path d="M33 43h14v2.5H33z"/></g><path class="o" d="M21 26H9M59 26h12"/>`};
+let who = "genuine";
+for (const key of Object.keys(TYPES)) {
+  const b = el("button", {type: "button"});
+  b.innerHTML = `<svg viewBox="0 0 80 62" aria-hidden="true">${DRAW[key]}</svg><span></span>`;
+  b.dataset.key = key; b.onclick = () => { who = key; showWho(); };
+  $("who").append(b);
 }
-function showCondition(key, button) {
-  press($("conditions"), button);
-  for (const [m] of MODELS) {
-    const r = D.robustness[m][key], n = Math.round(100 * r.apcer_max);
-    $(m + "-n").textContent = pct(r.apcer_max);
+const FILL = {ok: "var(--quiet)", again: "var(--mid)"};
+function bar(id, parts) {
+  $(id).replaceChildren(...parts.filter(p => p[0] > 1e-6).map(([v, fill]) => { const i = el("i"); i.style.cssText = `flex:${v} 0 0;background:${fill}`; return i; }));
+}
+function trio(id, parts) {
+  $(id).replaceChildren(...parts.map(([v, fill, text]) => { const d = el("div", {}, el("b", {textContent: v}), text); d.style.setProperty("--c", fill); return d; }));
+}
+/* Whole numbers that still add up to 1,000. */
+function perThousand(shares) {
+  const x = shares.map(v => 1000 * v), out = x.map(Math.floor), order = x.map((v, i) => i).sort((a, b) => (x[b] % 1) - (x[a] % 1));
+  for (let left = 1000 - out.reduce((a, b) => a + b), i = 0; i < left; i++) out[order[i]]++;
+  return out;
+}
+function showWho() {
+  const real = who === "genuine", c = real ? C.genuine : C.groups[who], [i, j] = D.policies.cost_3way.map(at);
+  press($("who"), $("who").querySelector(`[data-key="${who}"]`));
+  const acc = c[i], again = c[j] - c[i], rej = 1 - c[j], [nAcc, nAgain, nRej] = perThousand([acc, again, rej]);
+  $("verdict").textContent = real
+    ? L(`Out of 1,000 real people, ${nAcc} are accepted straight away.`, `Dari 1.000 orang asli, ${nAcc} langsung diterima.`)
+    : nAcc ? L(`Out of 1,000 attempts like this, ${nAcc} ${nAcc === 1 ? "gets" : "get"} in.`, `Dari 1.000 percobaan seperti ini, ${nAcc} salah diterima.`)
+    : L("Out of 1,000 attempts like this, fewer than 1 gets in.", "Dari 1.000 percobaan seperti ini, kurang dari 1 yang salah diterima.");
+  const few = (n, v) => n || v < 1e-6 ? whole(n) : "< 1";
+  const accepted = [few(nAcc, acc), acc, real ? FILL.ok : "var(--attack)", L("accepted", "diterima")], rejected = [few(nRej, rej), rej, real ? "var(--genuine)" : FILL.ok, L("rejected", "ditolak")];
+  const middle = [few(nAgain, again), again, FILL.again, L("second check", "pemeriksaan kedua")];
+  const parts = real ? [accepted, middle, rejected] : [rejected, middle, accepted];
+  bar("who-bar", parts.map(p => p.slice(1))); trio("who-trio", parts.map(([n, , f, t]) => [n, f, t]));
+}
+
+/* 2. Photo quality */
+const CONDITIONS = [["clean", "Normal", "Normal"], ["jpeg_q70_all", "Compressed", "Terkompresi"], ["jpeg_q50_all", "Heavily compressed", "Sangat terkompresi"],
+  ["cheap_phone", "Cheap phone", "HP murah"], ["low_light", "Dark", "Gelap"], ["blur_r1.5", "Blurry", "Buram"]];
+const MODELS = [["baseline", "Before: first model", "Sebelum: model pertama"], ["debiased", "After: retrained model", "Sesudah: model yang dilatih ulang"]];
+let condition = "jpeg_q50_all";
+for (const [key] of MODELS)
+  $("models").append(el("div", {className: "panel"}, el("h3", {id: key + "-h"}), el("div", {className: "big", id: key + "-n"}), el("div", {className: "soft small", id: key + "-l"}),
+    el("div", {className: "dots", id: key + "-d", ariaHidden: "true"}, ...Array.from({length: 100}, () => el("i"))), el("div", {className: "small", id: key + "-g"})));
+for (const [key] of CONDITIONS) { const b = el("button", {type: "button"}); b.dataset.key = key; b.onclick = () => { condition = key; showCondition(); }; $("conditions").append(b); }
+function showCondition() {
+  press($("conditions"), $("conditions").querySelector(`[data-key="${condition}"]`));
+  for (const [m, en, id] of MODELS) {
+    const r = D.robustness[m][condition], n = Math.round(100 * r.apcer_max);
+    $(m + "-h").textContent = L(en, id); $(m + "-n").textContent = pct(r.apcer_max); $(m + "-l").textContent = L("of the hardest fakes got in", "dari jenis palsu tersulit salah diterima");
     [...$(m + "-d").children].forEach((dot, i) => dot.className = i < n ? "in" : "");
-    $(m + "-g").textContent = pct(r.bpcer) + " of real people wrongly rejected";
+    $(m + "-g").textContent = L(`Real people wrongly rejected: ${pct(r.bpcer)}`, `Orang asli yang salah ditolak: ${pct(r.bpcer)}`);
   }
 }
-for (const [key, name] of CONDITIONS) {
-  const b = el("button", {type: "button", textContent: name});
-  b.onclick = () => showCondition(key, b);
-  $("conditions").append(b);
-}
 
-/* 2. Decision */
-const G = D.grid, C = D.curves, last = G.length - 1, A = D.assumptions;
-const score = t => t < .001 ? t.toFixed(4) : t > .999 ? t.toFixed(4) : t.toFixed(3);
-const at = t => G.indexOf(t);
-let [ia, ir] = D.policies.cost_3way.map(at);
+/* 3. Decision */
+const PRESETS = [["cost_3way", "Second check when unsure", "Pemeriksaan kedua kalau ragu"], ["cost_binary", "Only yes or no", "Hanya ya atau tidak"], ["iso_apcer1", "Strict yes or no", "Ya atau tidak, lebih ketat"]];
+let preset = "cost_3way", [ia, ir] = D.policies[preset].map(at);
+const score = t => num(t, t < .001 || t > .999 ? 4 : 3);
 $("prev").value = 100 * A.attack_prevalence; $("fraud").value = A.fraud_loss; $("fr").value = A.false_reject;
 for (const id of ["ta", "tr"]) Object.assign($(id), {min: 0, max: last, step: 1});
-
-function rates() {
-  const g = C.genuine, a = C.attack;
-  return {g: [g[ia], g[ir] - g[ia], 1 - g[ir]], a: [1 - a[ir], a[ir] - a[ia], a[ia]]};
-}
+for (const [key] of PRESETS) { const b = el("button", {type: "button"}); b.dataset.key = key; b.onclick = () => { preset = key; [ia, ir] = D.policies[key].map(at); showDecision(); }; $("presets").append(b); }
+const input = (id, max) => Math.min(max, Math.max(0, +$(id).value || 0));
 /* Same formula as src/kyc_liveness/decision/cost_model.py */
-function cost(r) {
-  const num = (id, max) => Math.min(max, Math.max(0, +$(id).value || 0));
-  const p = num("prev", 100) / 100, fraud = num("fraud", 1e12), reject = num("fr", 1e12);
-  const attack = r.a[2] * fraud + r.a[1] * (A.retry_attack_review + (1 - A.retry_catch_rate) * fraud);
-  const genuine = r.g[2] * reject + r.g[1] * A.retry_genuine;
-  return 1000 * (p * attack + (1 - p) * genuine);
+function cost(g, a) {
+  const p = input("prev", 100) / 100, fraud = input("fraud", 1e12);
+  const attack = a[2] * fraud + a[1] * (A.retry_attack_review + (1 - A.retry_catch_rate) * fraud);
+  return 1000 * (p * attack + (1 - p) * (g[2] * input("fr", 1e12) + g[1] * A.retry_genuine));
 }
-function outcome(side, values, names, colour) {
-  const fills = ["var(--quiet)", "var(--mid)", colour];
-  $("bar-" + side).replaceChildren(...values.map((v, i) => { const s = el("i"); s.style.cssText = `flex:${Math.max(v, 0)} 0 0;background:${fills[i]}`; if (v < 1e-6) s.hidden = true; return s; }).filter(s => !s.hidden));
-  $("trio-" + side).replaceChildren(...values.map((v, i) => { const d = el("div", {className: i === 2 ? "bad" : ""}, el("b", {textContent: pct(v, 2)}), names[i]); d.style.setProperty("--c", colour); return d; }));
-}
-function update(preset) {
+let markers = () => {};
+function showDecision() {
   $("ta").value = ia; $("tr").value = ir;
-  $("ta-v").textContent = $("ta").ariaValueText = score(G[ia]);
-  $("tr-v").textContent = $("tr").ariaValueText = score(G[ir]);
-  const r = rates();
-  outcome("g", r.g, ["accepted", "asked to retry", "wrongly rejected"], "var(--genuine)");
-  outcome("a", r.a, ["rejected", "sent to a stronger check", "wrongly accepted"], "var(--attack)");
-  $("cost").textContent = "Rp " + Math.round(cost(r) / 1000).toLocaleString("en-US") + ",000";
-  $("groups").replaceChildren(row("th", ["Attack type", "Accepted", "Stronger check", "Rejected"]),
-    ...Object.entries(C.groups).map(([g, v]) => row("td", [NAMES[g], pct(v[ia], 2), pct(v[ir] - v[ia], 2), pct(1 - v[ir], 2)])));
-  press($("presets"), preset);
+  $("ta-v").textContent = $("ta").ariaValueText = score(G[ia]); $("tr-v").textContent = $("tr").ariaValueText = score(G[ir]);
+  const cg = C.genuine, ca = C.attack, g = [cg[ia], cg[ir] - cg[ia], 1 - cg[ir]], a = [1 - ca[ir], ca[ir] - ca[ia], ca[ia]];
+  for (const [side, v, words, bad] of [["g", g, [L("accepted", "diterima"), L("second check", "pemeriksaan kedua"), L("wrongly rejected", "salah ditolak")], "var(--genuine)"],
+    ["a", a, [L("rejected", "ditolak"), L("second check", "pemeriksaan kedua"), L("wrongly accepted", "salah diterima")], "var(--attack)"]]) {
+    const parts = v.map((x, i) => [x, [FILL.ok, FILL.again, bad][i], words[i]]);
+    bar("bar-" + side, parts); trio("trio-" + side, parts.map(([x, f, t]) => [pct(x, 2), f, t]));
+  }
+  $("cost").textContent = "Rp " + whole(1000 * Math.round(cost(g, a) / 1000));
+  $("assumed").textContent = L(`Assuming ${input("prev", 100)} in 100 sign-ups is a fake, each fake let in costs Rp ${whole(input("fraud", 1e12))}, and each real customer turned away costs Rp ${whole(input("fr", 1e12))}. A second check costs Rp ${whole(A.retry_genuine)} for a real customer and Rp ${whole(A.retry_attack_review)} for a fake, and stops ${pct(A.retry_catch_rate, 0)} of those fakes.`,
+    `Dengan asumsi ${num(input("prev", 100), 1).replace(",0", "")} dari 100 pendaftaran palsu, tiap palsu yang diterima merugikan Rp ${whole(input("fraud", 1e12))}, dan tiap pelanggan asli yang ditolak merugikan Rp ${whole(input("fr", 1e12))}. Pemeriksaan kedua memakan Rp ${whole(A.retry_genuine)} untuk pelanggan asli dan Rp ${whole(A.retry_attack_review)} untuk yang palsu, dan menghentikan ${pct(A.retry_catch_rate, 0)} dari yang palsu itu.`);
+  $("groups").replaceChildren(row("th", [L("Kind of fake", "Jenis pemalsuan"), L("Wrongly accepted", "Salah diterima"), L("Second check", "Pemeriksaan kedua"), L("Rejected", "Ditolak")]),
+    ...Object.entries(C.groups).map(([k, v]) => row("td", [name(k), pct(v[ia], 2), pct(v[ir] - v[ia], 2), pct(1 - v[ir], 2)])));
+  press($("presets"), $("presets").querySelector(`[data-key="${preset}"]`));
   markers();
 }
-const row = (tag, cells) => el("tr", {}, ...cells.map(c => el(tag, {textContent: c})));
-const NAMES = {print: "Printed photo", replay: "Photo on a screen", paper_cut: "Paper cut-out mask", "3d_mask": "3D mask"};
-$("ta").oninput = e => { ia = +e.target.value; ir = Math.max(ia, ir); update(); };
-$("tr").oninput = e => { ir = +e.target.value; ia = Math.min(ia, ir); update(); };
-for (const id of ["prev", "fraud", "fr"]) $(id).oninput = () => update($("presets").querySelector("[aria-pressed=true]"));
-for (const [key, name] of [["cost_3way", "Cheapest, with retry"], ["cost_binary", "Cheapest, yes or no"], ["iso_apcer1", "At most 1% of attacks"]]) {
-  const b = el("button", {type: "button", textContent: name, id: "p-" + key});
-  b.onclick = () => { [ia, ir] = D.policies[key].map(at); update(b); };
-  $("presets").append(b);
-}
+$("ta").oninput = e => { ia = +e.target.value; ir = Math.max(ia, ir); preset = ""; showDecision(); };
+$("tr").oninput = e => { ir = +e.target.value; ia = Math.min(ia, ir); preset = ""; showDecision(); };
+for (const id of ["prev", "fraud", "fr"]) $(id).oninput = showDecision;
+$("tune").ontoggle = () => draw();
 
 /* Error rates over the threshold. Drawn at the real width so text keeps its size. */
-let markers = () => {};
 function draw() {
-  const box = $("plot"), W = Math.max(280, box.clientWidth), H = 250, L = 40, R = 12, T = 34, B = 40, top = .1;
+  const box = $("plot"); if (!box.clientWidth) return;
+  const W = Math.max(280, box.clientWidth), H = 250, l = 40, R = 12, T = 34, B = 40, top = .1;
   const z = t => Math.log(t / (1 - t)), z0 = z(G[0]), z1 = z(G[last]);
-  const X = t => L + (z(t) - z0) / (z1 - z0) * (W - L - R), Y = v => T + (1 - Math.min(v, top) / top) * (H - T - B);
+  const X = t => l + (z(t) - z0) / (z1 - z0) * (W - l - R), Y = v => T + (1 - Math.min(v, top) / top) * (H - T - B);
   const line = f => { let d = ""; G.forEach((t, i) => { const v = f(i); if (v <= top) d += (d ? "L" : "M") + X(t).toFixed(1) + " " + Y(v).toFixed(1); }); return d; };
-  const rej = i => 1 - C.genuine[i], acc = i => C.attack[i];
-  const ticks = W < 480 ? [.001, .1, .9, .999] : [.0005, .01, .1, .5, .9, .99, .9995];
-  box.innerHTML = `<div class="key" style="margin-bottom:4px"><span style="--c:var(--genuine)">Real people rejected at this threshold</span><span style="--c:var(--attack)">Attacks accepted at this threshold</span></div>
-  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="As the threshold rises, fewer real people are rejected and more attacks are accepted.">
-  ${[0, .05, .1].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${100 * v}%</text>`).join("")}
-  ${ticks.map(t => `<text x="${X(t)}" y="${H - B + 18}" text-anchor="middle">${t}</text>`).join("")}
-  <text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">Threshold on the attack score (stretched near 0 and 1)</text>
+  const rej = i => 1 - C.genuine[i], acc = i => C.attack[i], ticks = W < 480 ? [.001, .1, .9, .999] : [.0005, .01, .1, .5, .9, .99, .9995];
+  const a = L("Real people rejected", "Orang asli yang ditolak"), b = L("Fakes that get in", "Yang palsu diterima");
+  box.innerHTML = `<div class="key" style="margin-bottom:4px"><span style="--c:var(--genuine)">${a}</span><span style="--c:var(--attack)">${b}</span></div>
+  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("As the threshold rises, fewer real people are rejected and more fakes get in.", "Makin tinggi batasnya, makin sedikit orang asli yang ditolak dan makin banyak yang palsu diterima.")}">
+  ${[0, .05, .1].map(v => `<line x1="${l}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l - 8}" y="${Y(v) + 4}" text-anchor="end">${100 * v}%</text>`).join("")}
+  ${ticks.map(t => `<text x="${X(t)}" y="${H - B + 18}" text-anchor="middle">${String(t).replace(".", L(".", ","))}</text>`).join("")}
+  <text x="${(l + W - R) / 2}" y="${H - 4}" text-anchor="middle">${L("Threshold on the score (stretched near 0 and 1)", "Batas skor (diregangkan di dekat 0 dan 1)")}</text>
   <g id="marks"></g>
   <path d="${line(rej)}" fill="none" stroke="var(--genuine)" stroke-width="2" stroke-linejoin="round"/>
   <path d="${line(acc)}" fill="none" stroke="var(--attack)" stroke-width="2" stroke-linejoin="round"/>
   <line id="hair" y1="${T}" y2="${H - B}" stroke="var(--mid)" visibility="hidden"/></svg><div class="tip"></div>`;
   markers = () => {
-    const near = Math.abs(X(G[ir]) - X(G[ia])) < 1, m = near ? [[ia, "accept | reject", "middle"]] : [[ia, "accept", "end"], [ir, "reject", "start"]];
-    box.querySelector("#marks").innerHTML = m.map(([i, name, a]) => { const x = X(G[i]), tx = near ? Math.min(W - 60, Math.max(L + 45, x)) : a === "end" ? Math.max(x, L + 40) : Math.min(x, W - R - 36);
-      return `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${tx}" y="${T - 8}" text-anchor="${a}">${name}</text>`; }).join("");
+    const near = Math.abs(X(G[ir]) - X(G[ia])) < 1, ya = L("accept", "terima"), no = L("reject", "tolak");
+    box.querySelector("#marks").innerHTML = (near ? [[ia, ya + " | " + no, "middle"]] : [[ia, ya, "end"], [ir, no, "start"]]).map(([i, word, side]) => {
+      const x = X(G[i]), tx = near ? Math.min(W - 60, Math.max(l + 45, x)) : side === "end" ? Math.max(x, l + 40) : Math.min(x, W - R - 36);
+      return `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${tx}" y="${T - 8}" text-anchor="${side}">${word}</text>`; }).join("");
   };
   markers();
   const svg = box.querySelector("svg"), tip = box.querySelector(".tip"), hair = box.querySelector("#hair");
   svg.onpointermove = e => {
-    const r = svg.getBoundingClientRect(), x = e.clientX - r.left;
+    const x = e.clientX - svg.getBoundingClientRect().left;
     let i = 0; G.forEach((t, k) => { if (Math.abs(X(t) - x) < Math.abs(X(G[i]) - x)) i = k; });
     hair.setAttribute("x1", X(G[i])); hair.setAttribute("x2", X(G[i])); hair.setAttribute("visibility", "visible");
-    tip.replaceChildren(`Threshold ${score(G[i])}`, el("br"), `${pct(rej(i), 2)} real people rejected`, el("br"), `${pct(acc(i), 2)} attacks accepted`);
-    tip.style.cssText = `opacity:1;left:${Math.min(W - 105, Math.max(105, X(G[i])))}px;top:${svg.offsetTop + T + 40}px`;
+    tip.replaceChildren(L("Threshold ", "Batas ") + score(G[i]), el("br"), `${a}: ${pct(rej(i), 2)}`, el("br"), `${b}: ${pct(acc(i), 2)}`);
+    tip.style.cssText = `opacity:1;left:${Math.min(W - 115, Math.max(115, X(G[i])))}px;top:${svg.offsetTop + T + 40}px`;
   };
   svg.onpointerleave = () => { tip.style.opacity = 0; hair.setAttribute("visibility", "hidden"); };
 }
 
-/* 3. Unseen attacks */
-const widest = Math.max(...D.unseen.map(u => u.unseen));
-for (const u of D.unseen) {
-  const bar = (v, c) => { const i = el("i"); i.style.cssText = `width:${v / widest * 82}%;background:${c}`; return el("div", {className: "t"}, i, pct(v)); };
-  $("unseen").append(el("div", {className: "row", title: `${u.subjects} test subjects, 95% interval ${pct(u.lo)} to ${pct(u.hi)}`},
-    el("div", {textContent: NAMES[u.group]}), el("div", {className: "bars"}, bar(u.unseen, "var(--attack)"), bar(u.seen, "var(--mid)"))));
+/* 4. Unseen attacks */
+function showUnseen() {
+  const widest = Math.max(...D.unseen.map(u => u.unseen));
+  const one = (v, c) => { const i = el("i"); i.style.cssText = `width:${v / widest * 82}%;background:${c}`; return el("div", {className: "t"}, i, pct(v)); };
+  $("unseen").replaceChildren(...D.unseen.map(u => el("div", {className: "row"}, el("div", {textContent: name(u.group)}),
+    el("div", {className: "bars"}, one(u.unseen, "var(--attack)"), one(u.seen, "var(--mid)")))));
+  $("unseen-t").replaceChildren(row("th", [L("Hidden kind", "Jenis yang disembunyikan"), L("Got in, never seen", "Diterima, belum pernah dilihat"), L("95% interval", "Interval 95%"), L("Got in, known kinds", "Diterima, jenis yang dikenal"), L("People tested", "Orang yang diuji")]),
+    ...D.unseen.map(u => row("td", [name(u.group), pct(u.unseen), `${pct(u.lo)} ${L("to", "sampai")} ${pct(u.hi)}`, pct(u.seen), u.subjects])));
 }
-$("unseen-t").append(row("th", ["Hidden attack", "Accepted when never seen", "95% interval", "Known types accepted", "Test subjects"]),
-  ...D.unseen.map(u => row("td", [NAMES[u.group], pct(u.unseen), `${pct(u.lo)} to ${pct(u.hi)}`, pct(u.seen), u.subjects])));
 
-draw();
+function setLang(next) {
+  lang = next; document.documentElement.lang = lang;
+  nodes.forEach(n => { n.innerHTML = lang === "id" ? ID[n.dataset.t] : EN.get(n); });
+  document.title = L("kyc-liveness: a real person, or just a photo?", "kyc-liveness: orang asli, atau cuma fotonya?");
+  press(document.querySelector(".lang"), document.querySelector(`[data-lang=${lang}]`));
+  $("who").querySelectorAll("button").forEach(b => b.lastChild.textContent = name(b.dataset.key));
+  for (const [box, list] of [["conditions", CONDITIONS], ["presets", PRESETS]]) [...$(box).children].forEach((b, i) => b.textContent = L(list[i][1], list[i][2]));
+  showWho(); showCondition(); showDecision(); showUnseen(); draw();
+}
+document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => setLang(b.dataset.lang));
 let width = innerWidth; addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; draw(); } });
-$("conditions").children[3].click();
-$("p-cost_3way").click();
+const asked = new URLSearchParams(location.search).get("lang");
+setLang(asked === "id" || asked === "en" ? asked : /^(id|in)\b/i.test(navigator.language) ? "id" : "en");
 </script>
 </body>
 </html>
