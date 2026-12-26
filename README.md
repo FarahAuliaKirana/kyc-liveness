@@ -122,8 +122,16 @@ plainly. Policies chosen on val (which lacks the held-out group), unseen attacks
 
 The cost-optimal policy always rejects far fewer genuine users, but its accept threshold is
 looser than the strict APCER-1% one, so for paper cuts and 3D masks more unseen attacks get
-through. The policy cannot fix what the model cannot see; making the model itself generalise
-across attack types is the next modelling milestone.
+through. The policy cannot fix what the model cannot see.
+
+So an auxiliary loss was tried next: pull genuine embeddings together and push every attack a
+margin away (`configs/debiased_compact.yaml`; weight and margin fixed in advance, not tuned).
+**It did not help with unseen attacks and was not adopted.** At the threshold chosen on val, paper
+cuts went from 4.0% to 6.4% accepted and 3D masks from 15.6% to 22.2%; prints and replays did not
+change measurably. At an equal 1% genuine rejection rate no group differs measurably, so the loss
+mostly moved the operating point. It did lower errors on *known* attacks, but in a comparison that
+is not like for like. Details: [reports/weaknesses.md](reports/weaknesses.md). Generalising across
+attack types remains open.
 
 ### 3. The detector caused more friction than the model
 
@@ -325,7 +333,8 @@ never stored or logged. `GET /health` returns the model version.
 ## Repository layout
 
 ```
-configs/                 YAML experiment configs (baseline, debiased, debiased_lowlight)
+configs/                 YAML experiment configs (baseline, debiased, debiased_lowlight,
+                         debiased_compact)
 src/kyc_liveness/
   data/                  archive reader, subset, subject-disjoint split, manifest, crops,
                          packed dataset, transforms (incl. class-blind augmentations), LOAO

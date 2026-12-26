@@ -119,5 +119,48 @@ its cost-optimal accept threshold is looser than the strict APCER-1% one. It alw
 rejects far fewer genuine users, but it is not a defence against unseen attacks.
 3D masks are also harder to rank (EER 6.7%): a mask has a face's shape and shading.
 
+### Tried: a loss that keeps genuine faces compact
+
+`configs/debiased_compact.yaml` adds an auxiliary loss that pulls genuine embeddings together
+and pushes every attack at least a margin away (weight 0.5, margin 1.0, fixed in advance:
+tuning them on these results would leak the held-out attacks). Same protocol, same test images;
+differences are bootstrapped by subject, paired. "Before" is the debiased model.
+
+| Held out | Unseen accepted at the val threshold, before → after | Paired difference, pp (95% CI) | Unseen accepted at 1% BPCER, before → after | EER live vs unseen, before → after |
+|---|---|---|---|---|
+| print | 10.0% → 11.2% | +1.2 (−0.7 to +3.1) | 6.6% → 7.1% | 2.6% → 3.0% |
+| replay | 3.4% → 3.5% | +0.1 (−0.6 to +0.7) | 3.4% → 3.1% | 2.0% → 1.8% |
+| paper cut | 4.0% → 6.4% | **+2.4 (+1.1 to +3.9)** | 5.8% → 6.7% | 3.0% → 2.7% |
+| 3D mask (33 subjects) | 15.6% → 22.2% | **+6.6 (+2.9 to +11.0)** | 20.2% → 20.4% | 6.7% → 5.8% |
+
+**Not adopted: it does not help with unseen attacks.** At the threshold chosen on val, paper cuts
+and 3D masks got *worse*. Part of that is the operating point: the val threshold landed looser
+for those two (genuine users rejected 1.73% → 1.05% and 1.65% → 0.88%). The fourth column removes
+that effect by fixing BPCER at 1% on test (a diagnostic, not a usable threshold); there no
+paired difference excludes zero. The only ranking gain that does is the 3D mask EER
+(−1.0 pp, 95% CI −2.1 to −0.1), on 33 subjects, and it does not show up at the 1% point.
+
+The full model, trained on all attack types, is better on **known** attacks:
+
+| Test, threshold from val | Debiased (served) | + compact loss |
+|---|---|---|
+| Worst attack type accepted (APCER) | 1.35% (0.70 – 3.40) | 0.15% (0.06 – 0.49) |
+| Genuine users rejected (BPCER) | 1.35% (1.00 – 1.72) | 1.58% (1.22 – 1.97) |
+| EER | 0.77% (0.59 – 0.98) | 0.55% (0.39 – 0.70) |
+| Cheap phone: worst APCER / BPCER | 5.0% / 2.0% | 1.3% / 3.2% |
+| Low light: worst APCER / BPCER | 8.1% / 5.9% | 6.4% / 4.6% |
+| Blur r = 1.5: worst APCER / BPCER | 2.9% / 13.8% | 0.6% / 18.5% |
+| Cost per 1,000, accept / retry / reject | Rp 0.64 M | Rp 0.45 M |
+
+This is not evidence for the loss itself. Early stopping ended the debiased run after 10 epochs
+(best: 6) and let this one use all 20 (best: 17), so longer training is an equally good
+explanation. Each configuration was also trained once, with one seed. Separating the two needs
+the debiased config trained for the same 20 epochs, over several seeds. The served model is
+unchanged.
+
+Reproducibility note: the print and replay models used 8 DataLoader workers, the paper cut,
+3D mask and full models 4 (memory limits). Workers seed the augmentations, so the random stream
+differs; the method does not.
+
 Mitigated, not solved: the remaining accepted unseen attacks score low and need a
-model that generalises across attack types (see next steps).
+model that generalises across attack types.
