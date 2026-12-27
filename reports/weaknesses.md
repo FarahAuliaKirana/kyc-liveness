@@ -140,7 +140,7 @@ that effect by fixing BPCER at 1% on test (a diagnostic, not a usable threshold)
 paired difference excludes zero. The only ranking gain that does is the 3D mask EER
 (−1.0 pp, 95% CI −2.1 to −0.1), on 33 subjects, and it does not show up at the 1% point.
 
-The full model, trained on all attack types, is better on **known** attacks:
+The full model, trained on all attack types, looked better on **known** attacks:
 
 | Test, threshold from val | Debiased (served) | + compact loss |
 |---|---|---|
@@ -152,11 +152,39 @@ The full model, trained on all attack types, is better on **known** attacks:
 | Blur r = 1.5: worst APCER / BPCER | 2.9% / 13.8% | 0.6% / 18.5% |
 | Cost per 1,000, accept / retry / reject | Rp 0.64 M | Rp 0.45 M |
 
-This is not evidence for the loss itself. Early stopping ended the debiased run after 10 epochs
-(best: 6) and let this one use all 20 (best: 17), so longer training is an equally good
-explanation. Each configuration was also trained once, with one seed. Separating the two needs
-the debiased config trained for the same 20 epochs, over several seeds. The served model is
-unchanged.
+This is not a like-for-like comparison: early stopping ended the debiased run after 10 epochs
+(best: 6) and let this one use all 20 (best: 17). So both configurations were trained again for
+the full 20 epochs with seeds 0, 1 and 2. The reading was fixed before any result: the loss
+helps only if it wins on test EER in all three seeds.
+
+| Seed | Debiased, 20 epochs: EER | + compact loss, 20 epochs: EER | Paired difference, pp (95% CI) |
+|---|---|---|---|
+| 0 | 0.60% | 0.55% | −0.05 (−0.17 to +0.09) |
+| 1 | 0.53% | 0.48% | −0.05 (−0.17 to +0.07) |
+| 2 | 0.53% | 0.59% | +0.05 (−0.10 to +0.19) |
+| mean | 0.55% | 0.54% | −0.01 (−0.09 to +0.07) |
+
+**The gain came from longer training, not from the loss.** The loss wins two seeds out of three
+and the mean difference is indistinguishable from zero. The 20-epoch debiased runs beat the served
+model in every seed (EER lower by 0.17, 0.23 and 0.23 pp; each paired 95% CI excludes zero), so
+early stopping with patience 4 stopped too soon.
+
+At the val threshold (worst attack type accepted / genuine users rejected):
+
+| Seed | Debiased, 20 epochs | + compact loss, 20 epochs |
+|---|---|---|
+| 0 | 0.76% / 1.63% | 0.15% / 1.58% |
+| 1 | 1.04% / 1.02% | 0.77% / 0.82% |
+| 2 | 0.91% / 0.85% | 1.09% / 0.75% |
+
+The striking 0.15% above was one lucky seed. Limits: three seeds cannot rule out a small effect
+(compact had the lower *val* EER in all three: 0.48 / 0.47 / 0.49% against 0.55 / 0.53 / 0.60%),
+the intervals cover test subjects but not seed-to-seed variation, and robustness was not measured
+for the new runs. The served model is unchanged; replacing it with a 20-epoch model would need the
+robustness suite, serving calibration and end-to-end checks again.
+
+To reproduce: `configs/debiased.yaml` and `configs/debiased_compact.yaml` with `seed` 0 to 2,
+`patience: 20` and `num_workers: 4`.
 
 Reproducibility note: the print and replay models used 8 DataLoader workers, the paper cut,
 3D mask and full models 4 (memory limits). Workers seed the augmentations, so the random stream

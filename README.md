@@ -129,9 +129,10 @@ margin away (`configs/debiased_compact.yaml`; weight and margin fixed in advance
 **It did not help with unseen attacks and was not adopted.** At the threshold chosen on val, paper
 cuts went from 4.0% to 6.4% accepted and 3D masks from 15.6% to 22.2%; prints and replays did not
 change measurably. At an equal 1% genuine rejection rate no group differs measurably, so the loss
-mostly moved the operating point. It did lower errors on *known* attacks, but in a comparison that
-is not like for like. Details: [reports/weaknesses.md](reports/weaknesses.md). Generalising across
-attack types remains open.
+mostly moved the operating point. On *known* attacks it looked better at first, but with equal
+training length and three seeds per arm that gain disappeared: it came from training longer (20
+epochs instead of an early stop at 10), not from the loss. Details:
+[reports/weaknesses.md](reports/weaknesses.md). Generalising across attack types remains open.
 
 ### 3. The detector caused more friction than the model
 

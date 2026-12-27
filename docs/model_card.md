@@ -145,7 +145,8 @@ masks; see the README.
 An auxiliary loss meant to improve this (genuine embeddings pulled together, attacks pushed a
 margin away) was tested with the same protocol and **not adopted**: unseen paper cuts rose from
 4.0% to 6.4% accepted and 3D masks from 15.6% to 22.2% at the val threshold, with no measurable
-gain in any group at an equal genuine rejection rate. See `reports/weaknesses.md`.
+gain in any group at an equal genuine rejection rate. It does not measurably help on known
+attacks either (three seeds, equal training length). See `reports/weaknesses.md`.
 
 ### Explainability and framing
 
