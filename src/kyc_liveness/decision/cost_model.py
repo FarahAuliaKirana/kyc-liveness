@@ -57,6 +57,22 @@ class Policy:
         return self.t_accept == self.t_reject
 
 
+def cap_genuine_accept(policy: Policy, scores: ArrayLike, is_attack: ArrayLike,
+                       rate: float) -> Policy:
+    """Tighten t_accept so that at most ``rate`` of genuine (val) scores are auto-accepted.
+
+    The cost optimum rests on a handful of accepted val attacks, so its accept
+    threshold can end up loose. A cap fixes the share of genuine users sent to
+    retry instead, which thousands of genuine scores estimate well. It only
+    ever tightens; the reject threshold is untouched.
+    """
+    if not 0 < rate <= 1:
+        raise ValueError("rate must be in (0, 1]")
+    s = np.asarray(scores, float)
+    genuine = s[~np.asarray(is_attack).astype(bool)]
+    return Policy(min(policy.t_accept, float(np.quantile(genuine, rate))), policy.t_reject)
+
+
 def outcome_rates(scores: ArrayLike, is_attack: ArrayLike, policy: Policy) -> dict[str, float]:
     s = np.asarray(scores, float)
     y = np.asarray(is_attack).astype(bool)

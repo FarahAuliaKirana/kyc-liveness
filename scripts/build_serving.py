@@ -2,10 +2,12 @@
 
 The accept/reject thresholds are the cost-optimal three-way policy chosen on
 THIS model's val scores (INT8 scores differ from FP32, so they get their own).
+--genuine-accept tightens the accept threshold: at most that share of genuine val
+selfies is accepted without a retry (the served model uses 0.9763).
 Detector alignment and quality thresholds come from serving/calibration.json
 (scripts/calibrate_serving.py).
 
-    python scripts/build_serving.py runs/debiased_mnv3s --model fp32
+    python scripts/build_serving.py runs/debiased_20ep_mnv3s --model fp32 --genuine-accept 0.9763
     python scripts/build_serving.py runs/debiased_mnv3s --model int8_mixed
 
 FP32 is exported to ONNX and served by ONNX Runtime (no PyTorch in the image).
@@ -24,7 +26,13 @@ from pathlib import Path
 import pandas as pd
 import torch
 
-from kyc_liveness.decision.cost_model import CostAssumptions, best_policy
+from kyc_liveness.decision.cost_model import (
+    CostAssumptions,
+    best_policy,
+    cap_genuine_accept,
+    expected_cost,
+    outcome_rates,
+)
 from kyc_liveness.models.backbone import build_model
 from kyc_liveness.quant.ptq import export_onnx
 from kyc_liveness.serve.detector import CropAlignment
@@ -40,11 +48,13 @@ def main() -> int:
     ap.add_argument("--calibration", type=Path, default=Path("serving/calibration.json"))
     ap.add_argument("--out-root", type=Path, default=Path("serving/models"))
     ap.add_argument("--detector-path", type=Path, help="YuNet .onnx used in calibration")
+    ap.add_argument("--genuine-accept", type=float,
+                    help="cap on the share of genuine val scores accepted without a retry")
     args = ap.parse_args()
 
     state = load_checkpoint(args.run_dir / "best.pt")
     cfg = state["config"]
-    out = args.out_root / f"{cfg['run_name']}_{args.model}"
+    out = args.out_root / f"{args.run_dir.name}_{args.model}"
     out.mkdir(parents=True, exist_ok=True)
 
     size = cfg["data"]["image_size"]
@@ -69,6 +79,9 @@ def main() -> int:
         scores_path = serving_path if serving_path.exists() else args.run_dir / "scores_val.csv"
     val = pd.read_csv(scores_path, keep_default_na=False)
     policy, cost = best_policy(val.score, val.is_spoof, CostAssumptions(), three_way=True)
+    if args.genuine_accept:
+        policy = cap_genuine_accept(policy, val.score, val.is_spoof, args.genuine_accept)
+        cost = expected_cost(outcome_rates(val.score, val.is_spoof, policy), CostAssumptions())
 
     calib = json.loads(args.calibration.read_text())
     detector = calib.get("detector", "haar")
@@ -82,7 +95,7 @@ def main() -> int:
     sha = file_sha256(out / model_file)
     config = ServingConfig(
         model_path=model_file,
-        model_version=f"{cfg['run_name']}-{args.model}-{sha[:12]}",
+        model_version=f"{args.run_dir.name}-{args.model}-{sha[:12]}",
         t_accept=policy.t_accept, t_reject=policy.t_reject,
         image_size=cfg["data"]["image_size"],
         detector=detector, detector_path=detector_path,

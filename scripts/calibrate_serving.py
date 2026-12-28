@@ -201,7 +201,7 @@ def main() -> int:
         "gate_vs_model_errors_on_genuine": rescue,
         "funnel": {("live" if s == 0 else "spoof"): {k: v / n[s] for k, v in funnel[s].items()}
                    for s in (0, 1)},
-        "serving_scores": str(args.run_dir / "serving_scores_val.csv"),
+        "serving_scores": "<run_dir>/serving_scores_val.csv",
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2))

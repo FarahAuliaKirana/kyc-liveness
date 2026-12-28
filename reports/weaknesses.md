@@ -3,6 +3,10 @@
 Every number here is from validation images unless marked "test". Fixes were
 measured before being kept; two that looked good on one metric were rejected.
 
+Unless stated otherwise, "debiased" here is the model served when these tests were run (early
+stopping, best epoch 6). The model served now is the same recipe trained for 20 epochs; its numbers
+are in [shortcut_and_robustness.md](shortcut_and_robustness.md) and [decision.md](decision.md).
+
 ## 1. Face detection was the largest source of friction
 
 Haar alone found the right face in 91.2% of genuine val images (attacks: 72%);
@@ -142,7 +146,7 @@ paired difference excludes zero. The only ranking gain that does is the 3D mask 
 
 The full model, trained on all attack types, looked better on **known** attacks:
 
-| Test, threshold from val | Debiased (served) | + compact loss |
+| Test, threshold from val | Debiased (served then) | + compact loss |
 |---|---|---|
 | Worst attack type accepted (APCER) | 1.35% (0.70 – 3.40) | 0.15% (0.06 – 0.49) |
 | Genuine users rejected (BPCER) | 1.35% (1.00 – 1.72) | 1.58% (1.22 – 1.97) |
@@ -165,8 +169,8 @@ helps only if it wins on test EER in all three seeds.
 | mean | 0.55% | 0.54% | −0.01 (−0.09 to +0.07) |
 
 **The gain came from longer training, not from the loss.** The loss wins two seeds out of three
-and the mean difference is indistinguishable from zero. The 20-epoch debiased runs beat the served
-model in every seed (EER lower by 0.17, 0.23 and 0.23 pp; each paired 95% CI excludes zero), so
+and the mean difference is indistinguishable from zero. The 20-epoch debiased runs beat the model
+served then in every seed (EER lower by 0.17, 0.23 and 0.23 pp; each paired 95% CI excludes zero), so
 early stopping with patience 4 stopped too soon.
 
 At the val threshold (worst attack type accepted / genuine users rejected):
@@ -179,9 +183,11 @@ At the val threshold (worst attack type accepted / genuine users rejected):
 
 The striking 0.15% above was one lucky seed. Limits: three seeds cannot rule out a small effect
 (compact had the lower *val* EER in all three: 0.48 / 0.47 / 0.49% against 0.55 / 0.53 / 0.60%),
-the intervals cover test subjects but not seed-to-seed variation, and robustness was not measured
-for the new runs. The served model is unchanged; replacing it with a 20-epoch model would need the
-robustness suite, serving calibration and end-to-end checks again.
+and the intervals cover test subjects but not seed-to-seed variation.
+
+**Follow-up:** the 20-epoch debiased model with the lowest val EER (seed 1) then went through the
+robustness suite, serving calibration and end-to-end checks, and is now served
+(`configs/debiased_20ep.yaml`). The leave-one-attack-out test above has not been repeated for it.
 
 To reproduce: `configs/debiased.yaml` and `configs/debiased_compact.yaml` with `seed` 0 to 2,
 `patience: 20` and `num_workers: 4`.

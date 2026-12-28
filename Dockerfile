@@ -5,7 +5,7 @@
 #
 #   docker build -t kyc-liveness .
 #   docker run --rm -p 8000:8000 \
-#     -v "$PWD/serving/models/debiased_mnv3s_fp32:/models:ro" kyc-liveness
+#     -v "$PWD/serving/models/debiased_20ep_mnv3s_fp32:/models:ro" kyc-liveness
 #
 # The mounted folder holds config.json, model.onnx and the YuNet detector
 # (scripts/build_serving.py writes it). PyTorch is not installed.

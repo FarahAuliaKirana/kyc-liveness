@@ -42,7 +42,7 @@ def test_curves_match_outcome_rates():
 
 
 @pytest.mark.parametrize("policy, cost", [
-    ("iso_apcer1", 2.19), ("cost_binary", 1.50), ("cost_3way", 0.64)])
+    ("iso_apcer1", 1.64), ("cost_binary", 1.04), ("cost_3way", 0.51), ("served", 0.54)])
 def test_published_curves_reproduce_the_readme_costs(demo, policy, cost):
     i, j = (demo["grid"].index(t) for t in demo["policies"][policy])
     att, gen = demo["curves"]["attack"], demo["curves"]["genuine"]

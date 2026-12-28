@@ -4,7 +4,7 @@ Original image bytes -> POST /liveness (in-process TestClient) -> decision.
 Counts decisions and retry reasons per class, plus request latency. Nothing is
 written to disk except the summary JSON next to the serving config.
 
-    python scripts/e2e_serving.py serving/models/debiased_mnv3s_fp32 --per-class 100
+    python scripts/e2e_serving.py serving/models/debiased_20ep_mnv3s_fp32 --per-class 100
 """
 
 from __future__ import annotations

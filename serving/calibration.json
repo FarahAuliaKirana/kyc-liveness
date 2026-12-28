@@ -20,19 +20,19 @@
   },
   "crop_skew": {
     "train_crop": {
-      "auc": 0.999799508052165,
-      "corr_with_train_crop": 1.0,
+      "auc": 0.9998955771105026,
+      "corr_with_train_crop": 0.9999999999999999,
       "mean_abs_diff": 0.0
     },
     "naive_detector": {
-      "auc": 0.9997517055738618,
-      "corr_with_train_crop": 0.9969306727750575,
-      "mean_abs_diff": 0.004798651672899723
+      "auc": 0.9998728361256788,
+      "corr_with_train_crop": 0.995822202434271,
+      "mean_abs_diff": 0.0042310068383812904
     },
     "aligned_detector": {
-      "auc": 0.999761915811946,
-      "corr_with_train_crop": 0.998338531650789,
-      "mean_abs_diff": 0.0037868486251682043
+      "auc": 0.9998626258875946,
+      "corr_with_train_crop": 0.9964058776022588,
+      "mean_abs_diff": 0.0038418055046349764
     }
   },
   "quality_thresholds": {
@@ -44,21 +44,21 @@
   "gate_vs_model_errors_on_genuine": {
     "clean": {
       "genuine_retry_rate": 0.03833333333333333,
-      "model_false_reject_rate": 0.015,
-      "share_of_those_caught_by_gate": 0.2222222222222222,
-      "false_reject_after_gate": 0.011666666666666667
+      "model_false_reject_rate": 0.013333333333333334,
+      "share_of_those_caught_by_gate": 0.0,
+      "false_reject_after_gate": 0.013333333333333334
     },
     "blur_r1.5": {
       "genuine_retry_rate": 1.0,
-      "model_false_reject_rate": 0.13833333333333334,
+      "model_false_reject_rate": 0.13333333333333333,
       "share_of_those_caught_by_gate": 1.0,
       "false_reject_after_gate": 0.0
     },
     "low_light": {
       "genuine_retry_rate": 0.345,
-      "model_false_reject_rate": 0.041666666666666664,
-      "share_of_those_caught_by_gate": 0.48,
-      "false_reject_after_gate": 0.021666666666666667
+      "model_false_reject_rate": 0.055,
+      "share_of_those_caught_by_gate": 0.45454545454545453,
+      "false_reject_after_gate": 0.03
     }
   },
   "funnel": {

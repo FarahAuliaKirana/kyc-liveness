@@ -1,7 +1,7 @@
-# Model card: kyc-liveness `debiased_mnv3s`
+# Model card: kyc-liveness `debiased_20ep_mnv3s`
 
 Format after Mitchell et al., *Model Cards for Model Reporting* (2019). Numbers come from
-`runs/debiased_mnv3s/` and the reports in [`reports/`](../reports); the weights are not published.
+`runs/debiased_20ep_mnv3s/` and the reports in [`reports/`](../reports); the weights are not published.
 
 ## Model details
 
@@ -11,10 +11,11 @@ Format after Mitchell et al., *Model Cards for Model Reporting* (2019). Numbers 
 | Output | Probability that the image is a presentation attack (0 = genuine, 1 = attack) |
 | Architecture | MobileNetV3-Small (torchvision, ImageNet-pretrained), classifier replaced by one logit; 1.52 M parameters |
 | Input | 224 × 224 RGB face crop, 1.5 × the detector box, aligned to the training box geometry |
-| Training | Binary cross-entropy, AdamW (lr 3e-4, wd 1e-4), 1-epoch warm-up + cosine, AMP, gradient clipping, early stopping on val (patience 4, best epoch 6), seed 0, deterministic; config `configs/debiased.yaml` |
+| Training | Binary cross-entropy, AdamW (lr 3e-4, wd 1e-4), 1-epoch warm-up + cosine, AMP, gradient clipping, 20 epochs, best epoch on val (17), seed 1 (lowest val EER of three seeds), deterministic; config `configs/debiased_20ep.yaml` |
+| Replaces | `debiased_mnv3s`, same recipe with early stopping (best epoch 6, test EER 0.77%) |
 | Key training choice | Class-blind capture-pipeline augmentation (random down-scaling + JPEG q30–90 on both classes) to remove a compression shortcut |
 | Serving | FastAPI service: YuNet detector → aligned crop → quality gate → model (ONNX Runtime, no PyTorch) → accept / retry / reject |
-| Versions | `model_version` = run, variant and SHA-256 prefix of the model file (e.g. `debiased_mnv3s-fp32-633c6fafe39a`) |
+| Versions | `model_version` = run, variant and SHA-256 prefix of the model file (e.g. `debiased_20ep_mnv3s-fp32-3d8d79c2e4ec`) |
 | Author | Student portfolio project, 2026. Not a product. |
 | Licence | Code MIT. Weights and scores fall under the CelebA-Spoof non-commercial research licence and are not distributed. |
 
@@ -85,14 +86,14 @@ packed at 256 px; training uses a random resized crop to 224 (scale 0.8–1.0) p
 
 ## Quantitative analysis
 
-### Test split, threshold for APCER ≤ 1% on val (t = 0.065)
+### Test split, threshold for APCER ≤ 1% on val (t = 0.019)
 
 | Metric | Debiased (this model) | Baseline (no shortcut fix) |
 |---|---|---|
-| APCER_max | 1.35% [0.70, 3.40] | 0.63% [0.18, 1.91] |
-| BPCER | 1.35% [1.00, 1.72] | 0.47% [0.28, 0.69] |
-| EER | 0.77% [0.59, 0.98] | 0.30% [0.20, 0.42] |
-| ECE (calibration) | 0.0084 | 0.0016 |
+| APCER_max | 1.04% [0.50, 2.16] | 0.63% [0.18, 1.91] |
+| BPCER | 1.02% [0.72, 1.34] | 0.47% [0.28, 0.69] |
+| EER | 0.53% [0.40, 0.70] | 0.30% [0.20, 0.42] |
+| ECE (calibration) | 0.0060 | 0.0016 |
 
 The baseline looks better on clean data because it exploits a compression shortcut, which the
 next table exposes.
@@ -101,19 +102,19 @@ next table exposes.
 
 | print: photo / poster / A4 | paper cut: face / upper body / region | replay: PC / pad / phone | 3D mask |
 |---|---|---|---|
-| 0.59% / 1.35% / 0.33% | 0.00% / 0.16% / 0.00% | 1.25% / 0.00% / 0.00% | 0.00% |
+| 0.15% / 0.36% / 0.65% | 0.00% / 0.32% / 0.00% | 1.04% / 0.12% / 0.00% | 0.00% |
 
-The weakest types are posters and PC-screen replays; their CIs reach 3.3% and 2.6%.
+The weakest types are PC-screen replays and A4 prints; their CIs reach 2.1% and 1.7%.
 
 ### Per sensor quality (test)
 
 | Sensor | Subjects | APCER | BPCER |
 |---|---|---|---|
-| low | 45 | 0.00% | 2.48% [1.13, 4.12] |
-| middle | 224 | 0.29% [0.07, 0.57] | 1.25% [0.83, 1.72] |
-| high | 12 | 0.41% [0.00, 1.92] | 2.55% [0.52, 5.39] |
+| low | 45 | 0.00% | 1.57% [0.56, 2.75] |
+| middle | 224 | 0.15% [0.05, 0.27] | 1.00% [0.64, 1.42] |
+| high | 12 | 0.00% | 1.27% [0.00, 3.66] |
 
-Genuine users on low-quality sensors appear to be rejected about twice as often, but the
+Genuine users on low-quality sensors appear to be rejected about 1.6 times as often, but the
 intervals overlap, so this is a **watch item, not a finding**. The "high" group has only 12
 subjects, so its estimates are not reliable.
 
@@ -121,15 +122,17 @@ subjects, so its estimates are not reliable.
 
 | Condition | APCER_max | BPCER |
 |---|---|---|
-| clean | 2.9% | 1.1% |
-| JPEG q50 | 4.4% (baseline: 69.2%) | 0.7% |
-| cheap phone (0.5× + JPEG q60) | 5.0% (baseline: 89.4%) | 2.0% |
-| low light + noise | 8.1% | 5.9% |
-| blur r = 1.5 | 2.9% | 13.8%; the quality gate sends these to retry instead (val: 0% rejected after the gate) |
+| clean | 1.7% | 0.9% |
+| JPEG q50 | 2.8% (baseline: 69.2%) | 0.7% |
+| cheap phone (0.5× + JPEG q60) | 2.5% (baseline: 89.4%) | 1.4% |
+| low light + noise | 7.0% | 5.7% |
+| blur r = 1.5 | 1.7% | 11.8%; the quality gate sends these to retry instead (val: 0% rejected after the gate) |
 
 ### Unseen attack types (leave-one-attack-out)
 
-A separate model is trained without one attack group, which is also removed from validation.
+A separate model is trained without one attack group, which is also removed from validation. These
+models use the earlier recipe (at most 10 epochs, early stopping); **the served 20-epoch model has not
+been tested this way**, so expect similar weakness, not improvement.
 
 | Held out | Unseen attacks accepted (95% CI, by subject) | Seen attacks accepted | EER, live vs unseen |
 |---|---|---|---|
@@ -151,16 +154,19 @@ attacks either (three seeds, equal training length). See `reports/weaknesses.md`
 ### Explainability and framing
 
 Mean Grad-CAM puts print and replay evidence partly on the crop's edges (bezels, paper edges)
-and mask evidence on the face. Cropping to the face alone raises attacks accepted only from
-1.2% to 2.7%, but genuine users rejected from 1.3% to 7.0%: the model depends on the trained
+and mask evidence on the face. Cropping to the face alone does not let more attacks through (worst
+type 0.5%), but raises genuine users rejected from 0.9% to 6.6%: the model depends on the trained
 framing (1.5 × the face box), which the service restores by aligning its crop. See
 [reports/explainability.md](../reports/explainability.md).
 
 ### End to end through the API (600 test images, CPU)
 
-89.0% of genuine users accepted, 84.3% of attacks rejected. Attacks accepted: 0 of 300.
+90.0% of genuine users accepted, 83.7% of attacks rejected. Attacks accepted: 0 of 300.
 Genuine users rejected: 0 of 300 (95% upper bound ≈ 1% each). The rest were asked to retry,
-mostly for image quality. Median latency: 36 ms on ONNX Runtime.
+mostly for image quality. Median latency: 39 ms on ONNX Runtime.
+
+The accept threshold is stricter than the cost-optimal one: at most 97.63% of genuine validation
+selfies are accepted without a retry. See the README, section 5, for why and for the caveat.
 
 ## Ethical considerations
 
@@ -172,13 +178,13 @@ mostly for image quality. Median latency: 36 ms on ONNX Runtime.
   Angle (ITA) estimated from the face crop, with subject-level CIs.
 - **The harm is asymmetric and falls on genuine users.** A false reject or repeated retries can
   block someone from a financial service. Low-light and low-end-device captures are worse
-  (BPCER 5.9% in low light), and these correlate with income. A retry path and a human review
+  (BPCER 5.7% in low light), and these correlate with income. A retry path and a human review
   fallback are needed; a hard reject should never be the only outcome.
 - **Privacy.** The service decodes the image in memory and does not store or log it. Training
   data are faces of real people, used under a research licence; no images or crops are
   redistributed.
-- **Dual use.** The evaluation tells an attacker which attacks work best (posters, screen
-  replays, unseen attack types). It is published at a level of detail common in the PAD
+- **Dual use.** The evaluation tells an attacker which attacks work best (screen replays, A4
+  prints, unseen attack types). It is published at a level of detail common in the PAD
   literature and contains no attack tooling.
 
 ## Caveats and recommendations
@@ -193,7 +199,7 @@ mostly for image quality. Median latency: 36 ms on ONNX Runtime.
    `scripts/decide.py` with real figures. Underestimating prevalence is the expensive error.
 4. **Pair it with an injection-attack defence** (device attestation, camera-stream integrity);
    passive PAD does not see injected frames.
-5. **INT8 variant:** keep the first four blocks in FP32; quantizing them collapses the model
+5. **INT8 variant (measured on the previous weights, not rebuilt):** keep the first four blocks in FP32; quantizing them collapses the model
    (val AUC 0.9997 → 0.61). The mixed-precision variant is 3× smaller (2.1 MB) with errors inside
    FP32's confidence intervals, but not faster on CPU; the served model is FP32 on ONNX Runtime
    (3.5 ms per image, 1 thread).

@@ -134,7 +134,7 @@ footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid
     <div class="bar tall" id="who-bar"></div>
     <div class="trio" id="who-trio"></div>
   </div>
-  <p class="small" style="margin-top:16px" data-t="who-n">This is the AI on its own, with usable photos. The full system also checks the photo itself, so about 89 in 100 real people get through on the first try and the rest take a new photo.</p>
+  <p class="small" style="margin-top:16px" data-t="who-n">This is the AI on its own, with usable photos. The full system also checks the photo itself, so about 90 in 100 real people get through on the first try and the rest take a new photo.</p>
   <h3 class="sub" data-t="st-h">What happens to every selfie</h3>
   <ol class="steps">
     <li><b data-t="s1">Find the face</b><span data-t="s1d">No face, or more than one? Take a new photo.</span></li>
@@ -142,7 +142,7 @@ footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid
     <li><b data-t="s3">Look for signs of a fake</b><span data-t="s3d">The AI scores it from 0 (looks real) to 1 (looks fake).</span></li>
     <li><b data-t="s4">Decide</b><span data-t="s4d">Accept, reject, or do a stricter second check when unsure.</span></li>
   </ol>
-  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="try-n">These are the results of steps 3 and 4 on 18,250 test images of 300 people the model never trained on. Through the whole API, on 600 test images, 89.0% of real people were accepted and 84.3% of attacks rejected. The rest were asked to retry, and no attack was accepted.</p></details>
+  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="try-n">These are the results of steps 3 and 4 on 18,250 test images of 300 people the model never trained on. Through the whole API, on 600 test images, 90.0% of real people were accepted and 83.7% of attacks rejected. The rest were asked to retry, and no attack was accepted.</p></details>
 </section>
 
 <section aria-labelledby="h-photo">
@@ -153,7 +153,7 @@ footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid
   <div class="two" id="models" aria-live="polite"></div>
   <p class="means" id="means" aria-live="polite"></p>
   <p class="small soft" data-t="ph-d">Each dot is one of 100 attempts, using the kind of fake that version found hardest. Orange means it got in.</p>
-  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="ph-n">Shortcut learning through JPEG compression. A classifier that sees only file metadata separates the classes with ROC AUC 1.000. The fix is random down-scaling and JPEG quality 30 to 90 on both classes. It cost clean accuracy: EER went from 0.30% to 0.77%. Dots show APCER for the worst attack type, threshold frozen on validation, 150 test subjects.</p></details>
+  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="ph-n">Shortcut learning through JPEG compression. A classifier that sees only file metadata separates the classes with ROC AUC 1.000. The fix is random down-scaling and JPEG quality 30 to 90 on both classes. It cost clean accuracy: EER went from 0.30% to 0.53%. Dots show APCER for the worst attack type, threshold frozen on validation, 150 test subjects.</p></details>
 </section>
 
 <section aria-labelledby="h-decide">
@@ -183,7 +183,7 @@ footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid
       <div class="scroll"><table id="groups"></table></div>
     </details>
   </div>
-  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="de-n">The three options were chosen on validation data and applied to the test set. Expected cost uses error rates weighted by an assumed 1% attack rate, because the test set is 66% attacks and real traffic is not. The prices are my assumptions, not any company's figures. Moving the sliders tunes on test data, which is fine for exploring but is not a fair result.</p></details>
+  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="de-n">The three options were chosen on validation data and applied to the test set. The first one is what the API uses. Its accept threshold is stricter than the cheapest one, because the cheapest let more compressed and dark fakes in. Expected cost uses error rates weighted by an assumed 1% attack rate, because the test set is 66% attacks and real traffic is not. The prices are my assumptions, not any company's figures. Moving the sliders tunes on test data, which is fine for exploring but is not a fair result.</p></details>
 </section>
 
 <section aria-labelledby="h-new">
@@ -194,19 +194,19 @@ footer{margin-top:72px;padding-top:24px;padding-bottom:64px;border-top:1px solid
     <div class="rows" id="unseen"></div>
     <details><summary data-t="ne-s">Show the numbers</summary><div class="scroll"><table id="unseen-t"></table></div></details>
   </div>
-  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="ne-n">Leave-one-attack-out: the held-out group is removed from training, early stopping and threshold selection. Bars show the share of attacks accepted. 95% intervals come from a bootstrap over people, not images. The 3D mask result rests on only 33 people.</p></details>
+  <details class="note"><summary data-t="tn">Technical details</summary><p data-t="ne-n">Leave-one-attack-out: the held-out group is removed from training, early stopping and threshold selection. Bars show the share of attacks accepted. 95% intervals come from a bootstrap over people, not images. The 3D mask result rests on only 33 people. These four models used an earlier, shorter training run. The test has not been repeated for the current model.</p></details>
 </section>
 
 <section aria-labelledby="tech">
   <h2 id="tech" data-t="te-h">Technical summary</h2>
   <p data-t="te-p">Passive face liveness (presentation attack detection) for eKYC in Python, from data preparation to a tested API. Built by Farah Aulia Kirana.</p>
   <dl class="facts panel">
-    <div><dt data-t="f8">Main finding</dt><dd data-t="f8d">The first model relied on JPEG compression. Under heavy compression, attacks accepted fell from 69.2% to 4.4% after retraining (worst attack type)</dd></div>
-    <div><dt data-t="f9">Main weakness</dt><dd data-t="f9d">Attack types left out of training are accepted 3.4% to 15.5% of the time</dd></div>
+    <div><dt data-t="f8">Main finding</dt><dd data-t="f8d">The first model relied on JPEG compression. Under heavy compression, attacks accepted fell from 69.2% to 2.8% after retraining (worst attack type)</dd></div>
+    <div><dt data-t="f9">Main weakness</dt><dd data-t="f9d">Attack types left out of training are accepted 3.4% to 15.5% of the time (measured on the previous version)</dd></div>
     <div><dt data-t="f1">Model</dt><dd data-t="f1d">MobileNetV3-Small, 1.5 M parameters, hand-written PyTorch training loop</dd></div>
     <div><dt data-t="f2">Data</dt><dd data-t="f2d">121,699 CelebA-Spoof images of 2,000 people. Its 10 attack types are shown here in 4 groups. No person is in more than one split</dd></div>
-    <div><dt data-t="f3">Test result</dt><dd data-t="f3d">EER 0.77% (95% CI 0.59 to 0.98%), ISO/IEC 30107-3 metrics with confidence intervals by person</dd></div>
-    <div><dt data-t="f4">Speed and size</dt><dd data-t="f4d">3.5 ms per face on one CPU thread with ONNX Runtime, 6.1 MB. INT8 brings it to 2.1 MB, but is slower at 8.6 ms</dd></div>
+    <div><dt data-t="f3">Test result</dt><dd data-t="f3d">EER 0.53% (95% CI 0.40 to 0.70%), ISO/IEC 30107-3 metrics with confidence intervals by person</dd></div>
+    <div><dt data-t="f4">Speed and size</dt><dd data-t="f4d">3.5 ms per face on one CPU thread with ONNX Runtime, 6.1 MB. INT8 (tried on the previous version) brings it to 2.1 MB, but is slower at 8.6 ms</dd></div>
     <div><dt data-t="f5">Quantization finding</dt><dd data-t="f5d">Quantizing every layer broke the model (validation AUC 0.61). Keeping the first four blocks in FP32 fixed it</dd></div>
     <div><dt data-t="f6">Serving</dt><dd data-t="f6d">FastAPI and Docker without PyTorch in the image, face detector, photo quality check, reason codes for every retry</dd></div>
     <div><dt data-t="f7">Engineering</dt><dd data-t="f7d">Unit tests, lint and Docker build run in CI. Experiments are set by config files and seeded</dd></div>
@@ -242,19 +242,19 @@ const ID = {
   jump: "Untuk recruiter dan engineer: ringkasan teknis",
   "try-h": "Coba kelabui sistemnya",
   "try-p": "Siapa, atau apa, yang ada di depan kamera?",
-  "who-n": "Ini hasil AI-nya saja, pada foto yang cukup jelas. Sistem utuhnya juga memeriksa fotonya, jadi sekitar 89 dari 100 orang asli diterima di percobaan pertama dan sisanya memotret ulang.",
+  "who-n": "Ini hasil AI-nya saja, pada foto yang cukup jelas. Sistem utuhnya juga memeriksa fotonya, jadi sekitar 90 dari 100 orang asli diterima di percobaan pertama dan sisanya memotret ulang.",
   "st-h": "Yang terjadi pada setiap selfie",
   s1: "Cari wajah", s1d: "Tidak ada wajah, atau lebih dari satu? Foto ulang.",
   s2: "Periksa fotonya", s2d: "Terlalu gelap atau buram? Foto ulang.",
   s3: "Cari tanda palsu", s3d: "AI memberi skor dari 0 (tampak asli) sampai 1 (tampak palsu).",
   s4: "Putuskan", s4d: "Terima, tolak, atau lakukan pemeriksaan kedua yang lebih ketat kalau ragu.",
   tn: "Detail teknis",
-  "try-n": "Ini hasil langkah 3 dan 4 pada 18.250 gambar uji dari 300 orang yang tidak pernah dipakai saat training. Lewat API secara utuh, pada 600 gambar uji, 89,0% orang asli diterima dan 84,3% serangan ditolak. Sisanya diminta mengulang, dan tidak ada serangan yang diterima.",
+  "try-n": "Ini hasil langkah 3 dan 4 pada 18.250 gambar uji dari 300 orang yang tidak pernah dipakai saat training. Lewat API secara utuh, pada 600 gambar uji, 90,0% orang asli diterima dan 83,7% serangan ditolak. Sisanya diminta mengulang, dan tidak ada serangan yang diterima.",
   "ph-h": "Versi pertama dapat nilai nyaris sempurna. Ternyata ia curang.",
   "ph-p": "Foto asli dan tipuan yang dipelajarinya tersimpan dengan kualitas berbeda. AI menebak dari kualitas foto, bukan dari wajahnya. Begitu kualitasnya berubah, tebakannya berantakan. Saya melatihnya ulang dengan foto berkualitas campuran supaya ia tidak bisa mencontek lagi.",
   "ph-q": "Ubah kualitas fotonya, lalu lihat berapa tipuan yang lolos:",
   "ph-d": "Satu titik adalah satu dari 100 percobaan, memakai jenis tipuan yang paling sulit bagi versi itu. Oranye berarti lolos.",
-  "ph-n": "Shortcut learning lewat kompresi JPEG. Classifier yang hanya melihat metadata file bisa memisahkan kedua kelas dengan ROC AUC 1,000. Perbaikannya: down-scaling acak dan JPEG kualitas 30 sampai 90 pada kedua kelas. Akurasi di gambar bersih turun: EER naik dari 0,30% ke 0,77%. Titik menunjukkan APCER untuk jenis serangan terburuk, threshold dikunci di data validasi, 150 subjek uji.",
+  "ph-n": "Shortcut learning lewat kompresi JPEG. Classifier yang hanya melihat metadata file bisa memisahkan kedua kelas dengan ROC AUC 1,000. Perbaikannya: down-scaling acak dan JPEG kualitas 30 sampai 90 pada kedua kelas. Akurasi di gambar bersih turun: EER naik dari 0,30% ke 0,53%. Titik menunjukkan APCER untuk jenis serangan terburuk, threshold dikunci di data validasi, 150 subjek uji.",
   "de-h": "Seberapa ketat sebaiknya?",
   "de-p": "Kalau penipu lolos, perusahaan rugi. Kalau pelanggan asli ditolak, perusahaan juga rugi. Pilih aturannya, lalu bandingkan kerugiannya.",
   real: "Dari 1.000 orang asli", fakes: "Dari 1.000 tipuan",
@@ -263,19 +263,19 @@ const ID = {
   cost2: "Perkiraan kerugian",
   tune: "Coba aturan dan angka kerugian sendiri", ta: "Terima kalau skornya di bawah", tr: "Tolak kalau skornya minimal",
   a1: "Tipuan per 100 pendaftaran", a2: "Rugi tiap tipuan yang lolos (Rp)", a3: "Rugi tiap pelanggan yang ditolak (Rp)",
-  "de-n": "Ketiga pilihan ditentukan di data validasi, lalu diterapkan ke data uji. Perkiraan biaya memakai tingkat kesalahan dengan asumsi 1% pendaftaran adalah serangan, karena 66% data uji adalah serangan sedangkan di dunia nyata tidak begitu. Harganya asumsi saya, bukan angka perusahaan mana pun. Menggeser slider berarti menyetel di data uji: boleh untuk eksplorasi, tetapi bukan hasil yang adil.",
+  "de-n": "Ketiga pilihan ditentukan di data validasi, lalu diterapkan ke data uji. Pilihan pertama adalah yang dipakai API. Batas terimanya lebih ketat daripada batas yang paling murah, karena batas termurah meloloskan lebih banyak tipuan pada foto terkompresi dan gelap. Perkiraan biaya memakai tingkat kesalahan dengan asumsi 1% pendaftaran adalah serangan, karena 66% data uji adalah serangan sedangkan di dunia nyata tidak begitu. Harganya asumsi saya, bukan angka perusahaan mana pun. Menggeser slider berarti menyetel di data uji: boleh untuk eksplorasi, tetapi bukan hasil yang adil.",
   "ne-h": "Titik lemahnya: trik yang belum pernah dilihat",
   "ne-p": "AI ini sudah berlatih dengan keempat trik di atas. Jadi saya sembunyikan satu jenis, latih ulang, lalu uji dengan jenis itu. Jauh lebih banyak tipuan yang lolos. Masalah ini belum selesai.",
   "ne-k1": "Belum pernah dilihat", "ne-k2": "Sudah dikenal", "ne-s": "Lihat angkanya",
-  "ne-n": "Leave-one-attack-out: kelompok yang disembunyikan dikeluarkan dari training, early stopping, dan pemilihan threshold. Batang menunjukkan persentase serangan yang diterima. Interval 95% dihitung dengan bootstrap per orang, bukan per gambar. Hasil topeng 3D hanya berasal dari 33 orang.",
+  "ne-n": "Leave-one-attack-out: kelompok yang disembunyikan dikeluarkan dari training, early stopping, dan pemilihan threshold. Batang menunjukkan persentase serangan yang diterima. Interval 95% dihitung dengan bootstrap per orang, bukan per gambar. Hasil topeng 3D hanya berasal dari 33 orang. Keempat model ini memakai training versi sebelumnya yang lebih singkat. Ujinya belum diulang untuk model sekarang.",
   "te-h": "Ringkasan teknis",
   "te-p": "Passive face liveness (presentation attack detection) untuk eKYC dengan Python, dari penyiapan data sampai API yang teruji. Dibuat oleh Farah Aulia Kirana.",
-  f8: "Temuan utama", f8d: "Model pertama bergantung pada kompresi JPEG. Pada kompresi berat, serangan yang diterima turun dari 69,2% ke 4,4% setelah dilatih ulang (jenis serangan terburuk)",
-  f9: "Kelemahan utama", f9d: "Jenis serangan yang tidak ikut dilatih masih diterima 3,4% sampai 15,5%",
+  f8: "Temuan utama", f8d: "Model pertama bergantung pada kompresi JPEG. Pada kompresi berat, serangan yang diterima turun dari 69,2% ke 2,8% setelah dilatih ulang (jenis serangan terburuk)",
+  f9: "Kelemahan utama", f9d: "Jenis serangan yang tidak ikut dilatih masih diterima 3,4% sampai 15,5% (diukur di versi sebelumnya)",
   f1: "Model", f1d: "MobileNetV3-Small, 1,5 juta parameter, training loop PyTorch ditulis sendiri",
   f2: "Data", f2d: "121.699 gambar CelebA-Spoof dari 2.000 orang. 10 jenis serangannya ditampilkan di sini dalam 4 kelompok. Tidak ada orang yang muncul di lebih dari satu split",
-  f3: "Hasil uji", f3d: "EER 0,77% (95% CI 0,59 sampai 0,98%), metrik ISO/IEC 30107-3 dengan interval kepercayaan per orang",
-  f4: "Kecepatan dan ukuran", f4d: "3,5 ms per wajah di satu thread CPU dengan ONNX Runtime, 6,1 MB. INT8 memperkecilnya ke 2,1 MB, tetapi lebih lambat: 8,6 ms",
+  f3: "Hasil uji", f3d: "EER 0,53% (95% CI 0,40 sampai 0,70%), metrik ISO/IEC 30107-3 dengan interval kepercayaan per orang",
+  f4: "Kecepatan dan ukuran", f4d: "3,5 ms per wajah di satu thread CPU dengan ONNX Runtime, 6,1 MB. INT8 (dicoba di versi sebelumnya) memperkecilnya ke 2,1 MB, tetapi lebih lambat: 8,6 ms",
   f5: "Temuan kuantisasi", f5d: "Kuantisasi semua layer merusak model (AUC validasi 0,61). Empat blok pertama dibiarkan FP32, dan masalahnya selesai",
   f6: "Serving", f6d: "FastAPI dan Docker tanpa PyTorch di image, detektor wajah, pemeriksaan kualitas foto, kode alasan untuk setiap permintaan ulang",
   f7: "Engineering", f7d: "Unit test, lint, dan build Docker berjalan di CI. Eksperimen diatur lewat file config dan memakai seed",
@@ -329,7 +329,7 @@ function perThousand(shares) {
 }
 const few = (n, v) => n || v < 1e-6 ? whole(n) : "< 1";
 function showWho() {
-  const real = who === "genuine", c = real ? C.genuine : C.groups[who], [i, j] = D.policies.cost_3way.map(at);
+  const real = who === "genuine", c = real ? C.genuine : C.groups[who], [i, j] = D.policies.served.map(at);
   press($("who"), $("who").querySelector(`[data-key="${who}"]`));
   const acc = c[i], again = c[j] - c[i], rej = 1 - c[j], [nAcc, nAgain, nRej] = perThousand([acc, again, rej]);
   $("verdict").textContent = real
@@ -362,12 +362,13 @@ function showCondition() {
   const [was, now] = MODELS.map(([m]) => Math.round(100 * D.robustness[m][condition].apcer_max)), d = was - now;
   $("means").textContent = d > 0
     ? L(`Fakes that got in dropped from ${was} to ${now} in 100.`, `Tipuan yang lolos turun dari ${was} jadi ${now} per 100.`)
+    : d === 0 ? L(`No real change here: about ${now} in 100 either way.`, `Di sini nyaris tidak berubah: sekitar ${now} per 100 di kedua versi.`)
     : L(`Slightly worse here: from ${was} to ${now} in 100. That is the price of the fix.`, `Di sini malah sedikit lebih buruk: dari ${was} jadi ${now} per 100. Itu harga dari perbaikannya.`);
 }
 
 /* 3. Decision */
-const PRESETS = [["cost_3way", "Second check when unsure", "Pemeriksaan kedua kalau ragu"], ["cost_binary", "Accept or reject at once", "Langsung terima atau tolak"], ["iso_apcer1", "Same, but stricter", "Sama, tapi lebih ketat"]];
-let preset = "cost_3way", [ia, ir] = D.policies[preset].map(at);
+const PRESETS = [["served", "Second check when unsure", "Pemeriksaan kedua kalau ragu"], ["cost_binary", "Accept or reject at once", "Langsung terima atau tolak"], ["iso_apcer1", "Same, but stricter", "Sama, tapi lebih ketat"]];
+let preset = "served", [ia, ir] = D.policies[preset].map(at);
 const score = t => num(t, t < .001 || t > .999 ? 4 : 3);
 const fill = () => { $("prev").value = 100 * A.attack_prevalence; $("fraud").value = A.fraud_loss; $("fr").value = A.false_reject; };
 fill();
@@ -404,7 +405,7 @@ function showDecision() {
 $("ta").oninput = e => { ia = +e.target.value; ir = Math.max(ia, ir); preset = ""; showDecision(); };
 $("tr").oninput = e => { ir = +e.target.value; ia = Math.min(ia, ir); preset = ""; showDecision(); };
 for (const id of ["prev", "fraud", "fr"]) $(id).oninput = showDecision;
-$("reset").onclick = () => { fill(); preset = "cost_3way"; [ia, ir] = D.policies[preset].map(at); showDecision(); };
+$("reset").onclick = () => { fill(); preset = "served"; [ia, ir] = D.policies[preset].map(at); showDecision(); };
 $("tune").ontoggle = () => draw();
 
 /* Error rates over the threshold. Drawn at the real width so text keeps its size. */

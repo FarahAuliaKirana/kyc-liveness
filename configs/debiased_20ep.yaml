@@ -1,0 +1,29 @@
+# The served model: debiased.yaml trained for the full 20 epochs. Early stopping
+# with patience 4 ended that run too soon (reports/weaknesses.md, section 3).
+# Seed 1 had the lowest validation EER of seeds 0-2.
+
+run_name: debiased_20ep_mnv3s
+seed: 1
+deterministic: true
+output_dir: runs
+
+data:
+  manifest: ${KYC_DATA_DIR}/manifest.csv
+  packs: ${KYC_DATA_DIR}/packed/crop256_s1.5
+  image_size: 224
+  num_workers: 4
+  pipeline_aug: true
+
+model:
+  name: mobilenet_v3_small
+  pretrained: true
+
+train:
+  epochs: 20
+  batch_size: 64
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  warmup_epochs: 1
+  amp: true
+  grad_clip: 5.0
+  patience: 20

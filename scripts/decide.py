@@ -1,16 +1,19 @@
 """Pick operating points on val by expected cost, report them on test.
 
-Compares three policies (all chosen on val, applied to test):
+Compares these policies (all chosen on val, applied to test):
   1. iso_apcer1     binary, threshold with APCER <= 1% (the usual "standard" choice)
   2. cost_binary    binary, lowest expected cost
   3. cost_3way      accept / retry / reject, lowest expected cost
+  4. served         the thresholds of a serving package (--served), if given: chosen on
+                    val scores taken through the real serving path
 
 Then a sensitivity check: attack prevalence is not known in advance. For each
 assumed prevalence we choose the policy, then measure its cost when the *true*
 prevalence is different (regret = cost minus the best achievable at the true value).
 
 Usage:
-    python scripts/decide.py runs/debiased_mnv3s
+    python scripts/decide.py runs/debiased_20ep_mnv3s \
+        --served serving/models/debiased_20ep_mnv3s_fp32/config.json
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ def row(name: str, pol: Policy, test: pd.DataFrame, c: CostAssumptions) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("run_dir", type=Path)
+    ap.add_argument("--served", type=Path, help="config.json of a serving package")
     args = ap.parse_args()
 
     read = dict(dtype={"subject": str}, keep_default_na=False)
@@ -56,6 +60,9 @@ def main() -> int:
         "cost_binary": best_policy(val.score, val.is_spoof, c, three_way=False)[0],
         "cost_3way": best_policy(val.score, val.is_spoof, c, three_way=True)[0],
     }
+    if args.served:
+        cfg = json.loads(args.served.read_text())
+        policies["served"] = Policy(cfg["t_accept"], cfg["t_reject"])
     main_table = pd.DataFrame([row(n, p, test, c) for n, p in policies.items()])
 
     sens = []

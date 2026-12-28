@@ -10,6 +10,7 @@ from kyc_liveness.decision.cost_model import (
     CostAssumptions,
     Policy,
     best_policy,
+    cap_genuine_accept,
     expected_cost,
     outcome_rates,
 )
@@ -74,3 +75,13 @@ def test_higher_prevalence_pushes_threshold_down():
     low, _ = best_policy(s, y, CostAssumptions(attack_prevalence=0.001), three_way=False)
     high, _ = best_policy(s, y, CostAssumptions(attack_prevalence=0.2), three_way=False)
     assert high.t_reject <= low.t_reject  # more attacks -> stricter
+
+
+def test_genuine_accept_cap_only_tightens():
+    # genuine scores: 0.1 0.2 0.6 0.9; half of them lie at or below the median, 0.4
+    capped = cap_genuine_accept(Policy(0.7, 0.8), S, Y, 0.5)
+    assert (capped.t_accept, capped.t_reject) == (pytest.approx(0.4), 0.8)
+    assert outcome_rates(S, Y, capped)["genuine_retry"] == 0.25
+    assert cap_genuine_accept(Policy(0.15, 0.8), S, Y, 0.5) == Policy(0.15, 0.8)  # already stricter
+    with pytest.raises(ValueError):
+        cap_genuine_accept(Policy(0.15, 0.8), S, Y, 0.0)

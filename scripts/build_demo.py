@@ -15,7 +15,9 @@ import pandas as pd
 
 from kyc_liveness.eval.curves import acceptance_curves, threshold_grid
 
-MAIN, BASELINE = "debiased_mnv3s", "baseline_mnv3s"
+MAIN, BASELINE = "debiased_20ep_mnv3s", "baseline_mnv3s"
+# Leave-one-attack-out was run with the earlier, early-stopped recipe (configs/debiased.yaml).
+LOAO = "debiased_mnv3s_loao"
 HELD_OUT = ["print", "replay", "paper_cut", "3d_mask"]
 
 
@@ -30,7 +32,7 @@ def robustness(run: Path) -> dict:
 
 def unseen(runs: Path, group: str) -> dict:
     """Error on a held-out attack group, at the threshold its own model froze on val."""
-    run = runs / f"{MAIN}_loao_{group}"
+    run = runs / f"{LOAO}_{group}"
     report = json.loads((run / "report.json").read_text())
     r = next(x for x in report["breakdowns"]["attack_group"] if x["attack_group"] == group)
     test = read_scores(run)
@@ -49,6 +51,8 @@ def main() -> int:
 
     decision = json.loads((args.runs / MAIN / "decision.json").read_text())
     policies = {p["policy"]: [p["t_accept"], p["t_reject"]] for p in decision["policies"]}
+    if "served" not in policies:
+        raise SystemExit("decision.json has no served policy: run decide.py with --served")
     test = read_scores(args.runs / MAIN)
     grid = threshold_grid(t for pair in policies.values() for t in pair)
     data = {
