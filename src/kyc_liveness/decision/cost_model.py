@@ -28,7 +28,7 @@ from numpy.typing import ArrayLike
 
 @dataclass(frozen=True)
 class CostAssumptions:
-    """Per-attempt costs in IDR. Illustrative, not GoTo figures."""
+    """Per-attempt costs in IDR. Illustrative, not any company's figures."""
 
     attack_prevalence: float = 0.01   # share of onboarding attempts that are attacks
     fraud_loss: float = 5_000_000     # accepted attack: average loss per fraudulent account

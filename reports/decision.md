@@ -4,7 +4,7 @@ Policies are chosen on validation scores and applied to the test split. Costs ar
 expected IDR per 1,000 onboarding attempts, computed from error *rates* weighted by an
 assumed attack prevalence (the test set is 66% attacks; production is not).
 
-## Assumptions (illustrative, not GoTo figures)
+## Assumptions (illustrative, not any company's figures)
 
 | Item | Value |
 |---|---|
